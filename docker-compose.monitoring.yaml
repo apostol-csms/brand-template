@@ -7,6 +7,16 @@
 # network; METRICS_ALLOW (workdir/.env) is the agent's fixed address, METRICS_AGENT_IP.
 # Needs ./.docker/monitoring/ next to it, METRICS_SITE, METRICS_REMOTE_WRITE_URL,
 # METRICS_REMOTE_WRITE_USER and the password files (see .env.template).
+# A deployment whose metrics-network was created without ip_range: re-create the network by hand, a plain
+# `up -d` may reconnect the containers without the fixed address and the aliases. In the deployment
+# directory, with C="docker compose --env-file workdir/.env" and N=<project>_metrics-network:
+#   $C rm -sf vmagent node-exporter mtail postgres-exporter
+#   docker network disconnect $N backend; docker network disconnect $N ocpp; docker network rm $N
+#   $C up -d --no-deps vmagent node-exporter mtail postgres-exporter   # name only the agents in use
+#   docker network connect --alias backend --alias backend-metrics $N backend
+#   docker network connect --alias ocpp --alias ocpp-metrics $N ocpp
+#   $C up -d --dry-run   # backend and ocpp: Running, not Recreate
+# backend and ocpp keep running.
 
 x-monitoring-logging: &monitoring-logging
   driver: json-file
@@ -121,6 +131,9 @@ networks:
     ipam:
       config:
         - subnet: ${METRICS_SUBNET:-10.89.250.0/28}
+          # Automatic addresses come from this part of the subnet only, so that no other container can
+          # take the agent's fixed address (METRICS_AGENT_IP) before the agent starts, e.g. after a reboot.
+          ip_range: ${METRICS_IP_RANGE:-10.89.250.8/29}
 
 volumes:
   vmagent-data:

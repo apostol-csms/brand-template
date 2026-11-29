@@ -929,10 +929,17 @@ networks:
     internal: true
   # Only for the site metrics agent and the services it scrapes. A fixed address for the agent is
   # what METRICS_ALLOW lists (an address, never a subnet); lan-network has no fixed addressing.
+  # A deployment that already has this network without ip_range: re-create it by hand, not with `up -d`
+  # (the steps are in the header of docker-compose.monitoring.yaml; with the `monitoring` profile add
+  # `--profile monitoring`). Without agents: disconnect backend and ocpp, remove the network, create it
+  # with `up -d --no-deps --force-recreate backend ocpp`.
   metrics-network:
     ipam:
       config:
         - subnet: ${METRICS_SUBNET:-10.89.250.0/28}
+          # Automatic addresses come from this part of the subnet only, so that no other container can
+          # take the agent's fixed address (METRICS_AGENT_IP) before the agent starts, e.g. after a reboot.
+          ip_range: ${METRICS_IP_RANGE:-10.89.250.8/29}
 
 volumes:
   letsencrypt:
