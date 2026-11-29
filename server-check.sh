@@ -39,8 +39,11 @@
 #                  normalised into fingerprints; e-mails, phones, tokens, client IPs
 #                  are masked in every sample
 #   database       pg_stat_activity, pg_stat_database, pg_stat_statements,
-#                  db.log (E/W), db.api_log, pg_stat_user_tables — SELECT only, through
-#                  the container's local socket
+#                  pg_stat_user_tables — SELECT only, through the container's local socket
+#   journals       db.log (E/W), db.api_log, ocpp.log (rows with an errorCode, every
+#                  direction), http.log (rows with a message; calls and p95 per path).
+#                  Of http.log only method, path and message are read — never headers,
+#                  parameters, body or context, and a path segment with a digit reads <id>
 #   sessions       counters only, no names: stop commands waiting past their term or ended
 #                  without an answer, CostUpdated never answered by a station, closed charging
 #                  sessions with no invoice or an invoice neither paid nor closed
@@ -613,6 +616,8 @@ if logdir:
 
 # ── database ────────────────────────────────────────────────────────────────
 db = {"ok": False}
+JOURNALS = ("dblog", "apilog", "ocpplog", "httplog")
+JOURNAL_STMT_S = 12         # seven statements stay inside the 90 s of one psql call
 def psql(dbname, sql):
     return run(["docker", "exec", "-i", "postgres", "psql", "-U", "postgres", "-d", dbname,
                 "-X", "-A", "-t", "-v", "ON_ERROR_STOP=0"], timeout=90, stdin=sql)
@@ -666,7 +671,24 @@ select json_build_object('q','tables','t',schemaname||'.'||relname,'seq_scan',se
         rc, out = psql(dbname, sql)
         rows = parse_psql(rc, out)
         db = {"ok": bool(rows), "name": dbname, "rows": rows}
+        # the journals are read by a call of their own: a slow one does not take the rest of the section with it
+        journal_sql = ("set statement_timeout='%ds';\n" % JOURNAL_STMT_S) + """
+select json_build_object('q','journal','j','dblog','rows',count(*),'bad',count(*) filter (where type in ('E','W'))) from db.log where datetime>='@W@';
+select json_build_object('q','journal','j','apilog','rows',count(*)) from db.api_log where datetime>='@W@';
+select json_build_object('q','journal','j','ocpplog','rows',count(*),'bad',count(*) filter (where error_code is not null)) from ocpp.log where datetime>='@W@';
+select json_build_object('q','journal','j','httplog','rows',count(*),'bad',count(*) filter (where message is not null)) from http.log where datetime>='@W@';
+select json_build_object('q','ocpperr','action',action,'code',error_code,'text',x,'n',count(*),'first',min(datetime),'last',max(datetime)) from (select action, error_code, left(coalesce(error_description,''),300) x, datetime from ocpp.log where datetime>='@W@' and error_code is not null) s group by action,error_code,x order by count(*) desc limit 300;
+select json_build_object('q','httperr','method',method,'path',path,'text',x,'n',count(*),'first',min(datetime),'last',max(datetime)) from (select method, regexp_replace(path,'/(?!v[0-9]+(/|$))[^/]*[0-9][^/]*','/<id>','g') path, left(message,300) x, datetime from http.log where datetime>='@W@' and message is not null) s group by method,path,x order by count(*) desc limit 300;
+select json_build_object('q','httppath','path',p,'n',count(*),'timed',count(runtime),'p95',round((percentile_cont(0.95) within group (order by extract(epoch from runtime)*1000))::numeric,1)) from (select regexp_replace(path,'/(?!v[0-9]+(/|$))[^/]*[0-9][^/]*','/<id>','g') p, runtime from http.log where datetime>='@W@') s group by p order by count(*) desc limit 40;
+""".replace("@W@", w_sql)
+        if rows:
+            rc, out = psql(dbname, journal_sql)
+            rows.extend(parse_psql(rc, out))
         seen_q = {r.get("q") for r in rows}
+        read = {r.get("j") for r in rows if r.get("q") == "journal"}
+        for need in JOURNALS:
+            if rows and need not in read:
+                flag("warn", "database", "the %s journal was not read" % need)
         for need in ("activity", "database", "pgss", "stops", "cost", "sessions"):
             if rows and need not in seen_q:
                 flag("warn", "database", "the %s query returned nothing" % need)
@@ -684,7 +706,17 @@ pgsd_new = {}
 pgss_new = {}
 tables_new = {}
 api_new = {}
+http_new = {}
+journals = {}
+journal_listed = {}
 sessions_new = {}
+def add_journal(source, level, text, r, tag=None):
+    fps.add(source, level, text, r.get("last"), n=r["n"], tag=tag)
+    norm = normalise(text)
+    e = fps.d[fp_id(source, tag + " " + norm if tag else norm)]
+    if r.get("first") and (not e["first"] or r["first"] < e["first"]):
+        e["first"] = r["first"]
+    return e
 if db.get("ok"):
     rows = db["rows"]
     for r in rows:
@@ -724,11 +756,24 @@ if db.get("ok"):
             pgsd_new["measured_at"] = iso(now)
             state_db["epochs"] = {"postmaster_start": pm, "stats_reset": row.get("stats_reset")}
             resources["db_size_mb"] = r.get("size_mb")
+        elif q == "journal":
+            journals[r["j"]] = {k: r[k] for k in ("rows", "bad") if k in r}
         elif q == "dblog":
-            fps.add("db.log", "error" if r["t"] == "E" else "warn", r["text"], r.get("last"), n=r["n"], tag=r["t"])
-            e = fps.d[fp_id("db.log", r["t"] + " " + normalise(r["text"]))]
-            if r.get("first") and (not e["first"] or r["first"] < e["first"]):
-                e["first"] = r["first"]
+            add_journal("db.log", "error" if r["t"] == "E" else "warn", r["text"], r, tag=r["t"])
+            journal_listed["dblog"] = journal_listed.get("dblog", 0) + r["n"]
+        elif q == "ocpperr":
+            # a long action name or error code would read as a token to the masks: they are the tag, kept out of them
+            tag = " ".join(x if re.match(r"[A-Za-z]{1,40}$|-$", x) else mask(x)[:60]
+                           for x in (r["action"] or "-", r["code"] or "-"))
+            e = add_journal("ocpp.log", "warn", r["text"], r, tag=tag)
+            e["sample"] = ("%s: %s" % (tag, mask(r["text"])))[:SAMPLE_LEN]
+            journal_listed["ocpplog"] = journal_listed.get("ocpplog", 0) + r["n"]
+        elif q == "httperr":
+            # warn: a request refused to a scanner must not push a container's error out of the report
+            add_journal("http.log", "warn", "%s %s: %s" % (r["method"], r["path"], r["text"]), r)
+            journal_listed["httplog"] = journal_listed.get("httplog", 0) + r["n"]
+        elif q == "httppath":
+            http_new[mask(r["path"])[:120]] = {"calls": r["n"], "timed": r["timed"], "p95_ms": r["p95"]}
         elif q == "apilog":
             api_new[mask(r["path"])[:120]] = {"calls": r["n"], "p50_ms": r["p50"], "p95_ms": r["p95"]}
         elif q == "stops":
@@ -776,13 +821,17 @@ if db.get("ok"):
         live = cur.get("n_live_tup") or 0
         if cur["n_dead_tup"] >= DEAD_MIN and cur["n_dead_tup"] > 0.2 * max(live, 1):
             flag("warn", "database", "%s: %d dead tuples (live %d)" % (t, cur["n_dead_tup"], live))
-    # api paths: p95 grew
-    prev_a = state.get("api_log") or {}
-    for pth, cur in api_new.items():
-        pv = prev_a.get(pth)
-        if (pv and pv.get("p95_ms") and cur["calls"] >= 20 and cur["p95_ms"] and cur["p95_ms"] >= API_MIN_P95_MS
-                and cur["p95_ms"] >= RT_GROWTH_X * pv["p95_ms"]):
-            flag("warn", "api", "%s p95 %.0f ms, was %.0f ms (%d calls)" % (pth, cur["p95_ms"], pv["p95_ms"], cur["calls"]))
+    for j, c in journals.items():
+        if c.get("bad", 0) > journal_listed.get(j, 0):
+            flag("warn", "database", "%s: %d of %d rows are in the fingerprints (the list is cut or was not read)" % (j, journal_listed.get(j, 0), c["bad"]))
+    # api and incoming http paths: p95 grew
+    for area, key, paths in (("api", "api_log", api_new), ("http", "http_log", http_new)):
+        prev_a = state.get(key) or {}
+        for pth, cur in paths.items():
+            pv = prev_a.get(pth)
+            if (pv and pv.get("p95_ms") and cur.get("timed", cur["calls"]) >= 20 and cur["p95_ms"] and cur["p95_ms"] >= API_MIN_P95_MS
+                    and cur["p95_ms"] >= RT_GROWTH_X * pv["p95_ms"]):
+                flag("warn", area, "%s p95 %.0f ms, was %.0f ms (%d calls)" % (pth, cur["p95_ms"], pv["p95_ms"], cur["calls"]))
 elif "postgres" in running:
     flag("warn", "database", "the SQL part did not run")
 else:
@@ -1015,6 +1064,7 @@ rep = {
     "nginx": {"hosts": len(nginx), "requests": sum(v["req"] for v in nginx.values()),
               "5xx": sum(v["5xx"] for v in nginx.values()), "measured": bool(logdir) and any(v["parsed"] for v in scan_info.values())},
     "metrics": metrics_facts,
+    "journals": journals or None,
     "sessions": sessions_new or None,
 }
 if not baseline and state.get("fingerprints_v") != 2:
@@ -1049,7 +1099,9 @@ if db.get("ok"):
     new_state["pg_stat_database"] = pgsd_new
     new_state["pg_stat_statements"] = pgss_new      # replaced, never merged: a stale entry would be diffed across an epoch
     new_state["tables"] = tables_new
-    new_state["api_log"] = api_new
+    # no figures (a failed query, an empty window) keeps the stored ones
+    new_state["api_log"] = api_new or state.get("api_log") or {}
+    new_state["http_log"] = http_new or state.get("http_log") or {}
 if metrics_state:
     new_state["metrics"] = dict(state.get("metrics") or {}, **metrics_state)
 if nginx:
