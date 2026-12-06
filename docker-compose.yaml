@@ -83,6 +83,7 @@ services:
       context: ./.docker/nginx-certbot
       args:
         BASE_REGISTRY: ${BASE_REGISTRY:-docker.io/library}
+    logging: *default-logging
     container_name: nginx
     hostname: ${DOMAIN:-localhost}
     environment:
@@ -277,6 +278,7 @@ services:
       context: ./.docker/pgbouncer
       args:
         PGBOUNCER_IMAGE: ${PGBOUNCER_IMAGE:-edoburu/pgbouncer:v1.26.1-p0}
+    logging: *default-logging
     container_name: pgbouncer
     networks:
       - db-network
@@ -314,6 +316,7 @@ services:
 
   db-init:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-db:${PLATFORM_VERSION:-latest}
+    logging: *default-logging
     container_name: db-init
     entrypoint: ["/opt/csms-db/docker/init.sh"]
     networks:
@@ -338,6 +341,7 @@ services:
 
   db-migrate:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-db:${PLATFORM_VERSION:-latest}
+    logging: *default-logging
     container_name: db-migrate
     entrypoint: ["/opt/csms-db/docker/migrate.sh"]
     networks:
@@ -567,6 +571,7 @@ services:
     # The CD pipeline is unaffected: it pulls explicitly (`compose pull landing`)
     # before recreating, and an explicit pull ignores this policy.
     pull_policy: missing
+    logging: *default-logging
     container_name: landing
     restart: unless-stopped
     networks:
@@ -587,6 +592,7 @@ services:
   # variable a service really needs is named here, under `environment:`.
   frontend:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-webapp:${PLATFORM_VERSION:-latest}
+    logging: *default-logging
     container_name: frontend
     restart: unless-stopped
     networks:
@@ -595,6 +601,7 @@ services:
 
   driver:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-driver:${PLATFORM_VERSION:-latest}
+    logging: *default-logging
     container_name: driver
     networks:
       - lan-network
@@ -603,6 +610,7 @@ services:
 
   pay:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-pay:${PLATFORM_VERSION:-latest}
+    logging: *default-logging
     container_name: pay
     restart: unless-stopped
     networks:
@@ -611,6 +619,7 @@ services:
 
   auth:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-auth:${PLATFORM_VERSION:-latest}
+    logging: *default-logging
     container_name: auth
     networks:
       - lan-network
@@ -644,6 +653,7 @@ services:
     # on every `up` fetched the same digest and only added a call to a registry
     # abroad. Version changes come from platform.lock.json via update.sh.
     pull_policy: missing
+    logging: *default-logging
     container_name: ai-service
     networks:
       - lan-network
@@ -692,6 +702,7 @@ services:
   report-service:
     image: ${REGISTRY:-ghcr.io/apostol-csms}/csms-report-service:${PLATFORM_VERSION:-latest}
     pull_policy: missing
+    logging: *default-logging
     container_name: report-service
     networks:
       - report-network
@@ -760,6 +771,7 @@ services:
 
   stripe-cli:
     image: stripe/stripe-cli:latest
+    logging: *default-logging
     container_name: stripe-cli
     networks:
       - lan-network
