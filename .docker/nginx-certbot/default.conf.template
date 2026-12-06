@@ -488,6 +488,29 @@ server {
     }
 }
 
+# auth.${DOMAIN}: the Origin the backend sees on /oauth2/*.
+# An Origin that is a URL (https://host, app://localhost) goes through as the
+# browser sent it, so the backend can answer CORS for the origins it allows
+# (javascript_origins of its clients: a WebView app on app://localhost, a
+# sibling host) and refuse the others. No Origin (navigation, a native HTTP
+# stack) or one that is not a URL ("null") gets the host's own, as before.
+# The allow-list stays the backend's: nginx forwards, it does not decide.
+# /api/ on this host passes the browser's Origin untouched, on purpose.
+map $http_origin $auth_origin {
+    default                      "https://$host";
+    "~^[a-z][a-z0-9+.-]*://"     $http_origin;
+}
+
+# A sign-in refusal by the rate limit (includes/signin-limited.conf; the rate in
+# nginx.conf is 10r/m, one slot per 6 s: change the 6 below with it) tells a
+# client when to come back and lets a browser read it across origins. Only this
+# host carries the pair. Retry-After is added when the backend has not set its
+# own (its 429 of /oauth2/challenge carries an exact one); an empty value is not
+# sent, so only a 429 gets them. add_header at server level reaches the named
+# location.
+map "$status:$sent_http_retry_after" $auth_retry_after { "429:" "6"; default ""; }
+map $status                          $auth_expose      { 429 "Retry-After"; default ""; }
+
 # ─── auth.${DOMAIN} ────────────────────────────────────────────────────
 # OAuth2 Auth App (standalone Vue SPA)
 
@@ -507,6 +530,9 @@ server {
 
     client_max_body_size 1m;
 
+    add_header Retry-After $auth_retry_after always;
+    add_header Access-Control-Expose-Headers $auth_expose always;
+
     include /etc/nginx/includes/signin-limited.conf;
 
     location = /oauth2/token {
@@ -518,7 +544,7 @@ server {
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header Origin "https://$host";
+        proxy_set_header Origin $auth_origin;
         proxy_set_header Connection "keep-alive";
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Real-IP $remote_addr;
@@ -534,7 +560,7 @@ server {
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header Origin "https://$host";
+        proxy_set_header Origin $auth_origin;
         proxy_set_header Connection "keep-alive";
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Real-IP $remote_addr;
@@ -545,7 +571,7 @@ server {
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header Origin "https://$host";
+        proxy_set_header Origin $auth_origin;
         proxy_set_header Connection "keep-alive";
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Real-IP $remote_addr;
