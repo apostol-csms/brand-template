@@ -146,30 +146,6 @@ services:
       - logs-nginx:/var/log/nginx
       - logs-certbot:/var/log/letsencrypt
 
-  wireguard:
-    build: ./.docker/wireguard
-    container_name: wireguard
-    profiles: ["vpn"]
-    environment:
-      - PUID=1000
-      - PGID=1000
-    cap_add:
-      - NET_ADMIN
-      - SYS_MODULE
-    sysctls:
-      - net.ipv4.ip_forward=1
-      - net.ipv4.conf.all.src_valid_mark=1
-      - net.ipv4.conf.all.proxy_arp=1
-    ports:
-      - "51828:51828/udp"
-    networks:
-      - wan-network
-      - lan-network
-      - db-network
-    volumes:
-      - /lib/modules:/lib/modules:ro
-    restart: unless-stopped
-
   # ─── Database ─────────────────────────────────────────────
 
   postgres:
@@ -785,7 +761,7 @@ services:
   # ─── platform-service: the Go layer of track A (/api/v2), profile `gateway` ─
   #
   # Compose starts it on the profile alone (COMPOSE_PROFILES lists every
-  # profile the brand uses, e.g. vpn,gateway). Turn the profile on only
+  # profiles the brand uses). Turn the profile on only
   # together with GATEWAY_ENABLE=true on the backend — both decided
   # per brand: with the gateway off platform-service restarts in a loop
   # and check.sh fails the update. Image csms-platform-service is published

@@ -6,7 +6,7 @@ platform images (`csms-{backend,ocpp,db,webapp,driver,pay,auth,ai-service,platfo
 
 The platform itself ships as GHCR images. Everything here is brand-side
 infrastructure: TLS termination, DB connection pooling, DB admin UI,
-message catch-all, run-time helpers, optional VPN.
+message catch-all, and run-time helpers.
 
 ## What's inside
 
@@ -18,7 +18,6 @@ message catch-all, run-time helpers, optional VPN.
 | `postgres/` | `postgresql.conf` baseline (pgtune-style), kept for reference | not built: compose runs the stock `postgres:18` image |
 | `libpq/` | `pg_service.conf` mounted into the backend | not built |
 | `test-run/` | Test harness container | `local/<brand>-test-run` |
-| `wireguard/` | Optional admin VPN (compose profile `vpn`) | `local/<brand>-wireguard` |
 | `nginx-certbot/` | TLS-terminating reverse proxy + Let's Encrypt webroot renewal | `local/<brand>-nginx` |
 | `payment-test/` | Stand-in payment provider, a copy of a pinned commit of `apostoldevel/payment-test` (hash in `SOURCE`); compose profile `payment-test` | `<project>-payment-test` |
 
@@ -32,11 +31,6 @@ message catch-all, run-time helpers, optional VPN.
   entrypoint writes the real one at start (one line: the auth role and
   its password from `DB_PASS_PGBOUNCER`). Never commit a generated
   `userlist.txt`.
-- **`wireguard/`** — `Dockerfile`, `wg0.conf`, `postup.sh`, `postdown.sh`,
-  `keys-init.sh` and `.gitignore` only. `server/{privatekey,publickey}` and
-  `peers/*/{privatekey,publickey}` are deliberately **excluded** —
-  generate them with `./keys-init.sh` at deploy time. `.gitignore`
-  ensures nothing leaks if you accidentally `git add .` later.
 - **`nginx-certbot/`** — `frontend/docs/` (the Swagger UI served at
   `/docs/`) and `.gitignore` live here; so do `Dockerfile`, `nginx.conf`,
   `default.conf.template`, `includes/`, `entrypoint.sh`, `tls-rsa.sh` and

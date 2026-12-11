@@ -327,7 +327,7 @@ perfectly healthy. Run it with `--local`, or set `CHECK_LOCAL=1` in
 │   │   ├── nginx.conf                resolver + $*_upstream maps
 │   │   └── entrypoint.sh             render config → certbot renew loop
 │   ├── pgbouncer/                    Built; ARG-parameterised base image
-│   └── auth/ db-migrate/ postgres/ test-run/ wireguard/
+│   └── auth/ db-migrate/ postgres/ test-run/
 │                                     Not built by this compose — kept as the
 │                                     shared canonical home (postgres/postgresql.conf
 │                                     is referenced from compose as the tuning baseline)

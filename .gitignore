@@ -38,13 +38,6 @@ conf/
 # Per-release CSMS_DB_KEY (Phase 4c — wraps into license.json db_key_wrapped).
 .csms_db_key
 
-# WireGuard identity — per-deployment. Generated locally if the `vpn`
-# profile is enabled. Committing would share VPN identity across brands.
-.docker/wireguard/server/privatekey
-.docker/wireguard/server/publickey
-.docker/wireguard/peers/*/privatekey
-.docker/wireguard/peers/*/publickey
-
 # Editor / OS
 .DS_Store
 *.swp
