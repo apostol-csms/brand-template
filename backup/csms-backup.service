@@ -1,0 +1,16 @@
+[Unit]
+Description=Encrypted PostgreSQL backup to S3
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+PrivateTmp=true
+RuntimeDirectory=csms-backup
+RuntimeDirectoryMode=0700
+Environment=BACKUP_LOCK_DIR=/run/csms-backup
+EnvironmentFile=/etc/csms-backup/backup.env
+EnvironmentFile=/etc/csms-backup/backup-s3.env
+ExecStart=/usr/local/libexec/csms-backup/backup.sh
+TimeoutStartSec=6h
