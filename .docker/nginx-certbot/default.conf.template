@@ -94,6 +94,8 @@ server {
 
     server_name pay.${DOMAIN};
 
+    include /etc/nginx/includes/signin-limited.conf;
+
     ssl_certificate /etc/letsencrypt/live/pay.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/pay.${DOMAIN}/privkey.pem;
 
@@ -105,6 +107,7 @@ server {
     # REST API → backend (currently /api/v1/manifest for the attestation
     # bootstrap; future hooks like cookie-auth would land here too).
     location ^~ /api/ {
+        include /etc/nginx/includes/signup-limited.conf;
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -295,6 +298,8 @@ server {
 
     server_name driver.${DOMAIN};
 
+    include /etc/nginx/includes/signin-limited.conf;
+
     ssl_certificate /etc/letsencrypt/live/driver.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/driver.${DOMAIN}/privkey.pem;
 
@@ -305,6 +310,7 @@ server {
 
     # REST API → backend
     location ^~ /api/ {
+        include /etc/nginx/includes/signup-limited.conf;
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -621,6 +627,7 @@ server {
     }
 
     location ^~ /api/ {
+        include /etc/nginx/includes/signup-limited.conf;
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -697,6 +704,8 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name ws.${DOMAIN};
+
+    include /etc/nginx/includes/signin-limited.conf;
     if ($soap_refused) { return 444; }   # map $soap_refused, nginx.conf
 
     access_log  /var/log/nginx/ws_access.log ws_handshake;
@@ -791,6 +800,7 @@ server {
     location = /metrics { return 404; }
 
     location / {
+        include /etc/nginx/includes/signup-limited.conf;
         # error_log takes no format and quotes the request path: crit and above only here.
         error_log /var/log/nginx/ws_error.log crit;
         proxy_pass $backend_upstream;
