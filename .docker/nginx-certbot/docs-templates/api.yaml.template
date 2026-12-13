@@ -69,6 +69,7 @@ tags:
 - name: Inquiry
 - name: Job
 - name: Kladr
+- name: Legal
 - name: Manifest
 - name: Measure
 - name: Member
@@ -6444,30 +6445,86 @@ paths:
     post:
       tags:
       - ChargePoint
-      summary: Returns lightweight station data for map markers.
-      operationId: charge_point_map
+      summary: Stations for the map.
+      description: 'Lightweight rows of the stations a driver may see on the map: the stations of public
+        networks in the areas the caller sees, except those of member-only organisations; and, to the
+        members of a member-only organisation, its stations whatever the network or area (`free` is true
+        on them). Only stations in a state of the type "enabled" are listed (status `available`, `unavailable`
+        or `faulted`): a new station appears after the action `enable`, `disable` removes it from the
+        map, `enable` returns it.
+
+
+        Narrowing the list: `filter` is a key/value object over the columns of the answer, every pair
+        is ANDed; a scalar value means equality, an array means "one of". For other comparisons (greater,
+        less, LIKE, IS NULL, ...) use `search`, whose elements name a column in `field`, an operator in
+        `compare` and a value in `value`; a filter is always ANDed to the whole search. A key that is
+        not a column of the answer is refused with an error. A filter value that is null, an empty string
+        or an empty array matches nothing; a search element with an empty value (other than ISN/INN) is
+        skipped. `fields` selects the columns returned, `orderby` sorts by columns (DESC puts nulls first).'
+      parameters:
+      - $ref: '#/components/parameters/resultObject'
+      - $ref: '#/components/parameters/resultFormat'
       requestBody:
-        required: false
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                fields: {}
-                filter: {}
-                orderby: {}
-                reclimit:
-                  type: integer
-                recoffset:
-                  type: integer
-                search: {}
+              $ref: '#/components/schemas/mapStationsQuery'
+            examples:
+              available:
+                summary: Available stations of one organisation
+                value:
+                  filter:
+                    status: available
+                    tenant: 00000000-0000-4000-a000-000000000000
+                  reclimit: 100
+              box:
+                summary: Connected stations inside a box on the map, by name
+                value:
+                  filter:
+                    connected: true
+                  search:
+                  - field: latitude
+                    compare: GEQ
+                    value: '55.5'
+                  - field: latitude
+                    compare: LEQ
+                    value: '56.0'
+                  - field: longitude
+                    compare: GEQ
+                    value: '37.3'
+                  - field: longitude
+                    compare: LEQ
+                    value: '37.9'
+                  orderby:
+                  - name
+              several:
+                summary: Stations that are available or faulted, only the fields for a pin
+                value:
+                  fields:
+                  - id
+                  - latitude
+                  - longitude
+                  - status
+                  filter:
+                    status:
+                    - available
+                    - faulted
       responses:
         '200':
-          $ref: '#/components/responses/Result'
+          description: Stations for the map.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/mapStation'
         '400':
-          $ref: '#/components/responses/Error'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/Error'
+          $ref: '#/components/responses/Unauthorized'
+        5XX:
+          $ref: '#/components/responses/InternalError'
+      operationId: charge_point_map
   /charge_point/meter_value/count:
     post:
       tags:
@@ -8652,6 +8709,25 @@ paths:
         5XX:
           $ref: '#/components/responses/InternalError'
       operationId: connector_method
+  /connector/preset/bounds:
+    post:
+      tags:
+      - Connector
+      summary: Returns a connector.
+      operationId: connector_preset_bounds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
   /connector/remote/start:
     post:
       tags:
@@ -8869,6 +8945,8 @@ paths:
                     format: uuid
                   label:
                     type: string
+                  maxpower:
+                    type: number
                   mode:
                     type: string
                     format: uuid
@@ -8905,6 +8983,8 @@ paths:
                       format: uuid
                     label:
                       type: string
+                    maxpower:
+                      type: number
                     mode:
                       type: string
                       format: uuid
@@ -11657,6 +11737,30 @@ paths:
                 id:
                   type: string
                   format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /driver/email/code:
+    post:
+      tags:
+      - Driver
+      operationId: driver_email_code
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /driver/email/confirm:
+    post:
+      tags:
+      - Driver
+      operationId: driver_email_confirm
       responses:
         '200':
           $ref: '#/components/responses/Result'
@@ -15077,6 +15181,367 @@ paths:
                       type: integer
                     short:
                       type: integer
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/accept:
+    post:
+      tags:
+      - Legal
+      operationId: legal_accept
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                codes:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/acceptance/count:
+    post:
+      tags:
+      - Legal
+      operationId: legal_acceptance_count
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/acceptance/list:
+    post:
+      tags:
+      - Legal
+      operationId: legal_acceptance_list
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/count:
+    post:
+      tags:
+      - Legal
+      summary: Count legal records matching search/filter criteria.
+      operationId: legal_count
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  filter: {}
+                  orderby: {}
+                  reclimit:
+                    type: integer
+                  recoffset:
+                    type: integer
+                  search: {}
+              - type: array
+                items:
+                  type: object
+                  properties:
+                    filter: {}
+                    orderby: {}
+                    reclimit:
+                      type: integer
+                    recoffset:
+                      type: integer
+                    search: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/edition/approve:
+    post:
+      tags:
+      - Legal
+      operationId: legal_edition_approve
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/edition/count:
+    post:
+      tags:
+      - Legal
+      operationId: legal_edition_count
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/edition/delete:
+    post:
+      tags:
+      - Legal
+      operationId: legal_edition_delete
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/edition/get:
+    post:
+      tags:
+      - Legal
+      operationId: legal_edition_get
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/edition/list:
+    post:
+      tags:
+      - Legal
+      operationId: legal_edition_list
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/edition/set:
+    post:
+      tags:
+      - Legal
+      operationId: legal_edition_set
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/get:
+    post:
+      tags:
+      - Legal
+      summary: Returns a legal document.
+      operationId: legal_get
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  fields: {}
+                  id:
+                    type: string
+                    format: uuid
+              - type: array
+                items:
+                  type: object
+                  properties:
+                    fields: {}
+                    id:
+                      type: string
+                      format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/list:
+    post:
+      tags:
+      - Legal
+      summary: Returns a list of legal documents.
+      operationId: legal_list
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fields: {}
+                filter: {}
+                orderby: {}
+                reclimit:
+                  type: integer
+                recoffset:
+                  type: integer
+                search: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/method:
+    post:
+      tags:
+      - Legal
+      summary: Fetch methods available for a specific object, computing per-object access masks.
+      operationId: legal_method
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+              - type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/my:
+    post:
+      tags:
+      - Legal
+      operationId: legal_my
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/set:
+    post:
+      tags:
+      - Legal
+      operationId: legal_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  audience:
+                    type: string
+                  code:
+                    type: string
+                  description:
+                    type: string
+                  id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  parent:
+                    type: string
+                    format: uuid
+                  registration:
+                    type: boolean
+                  required:
+                    type: boolean
+                  type:
+                    type: string
+                    format: uuid
+              - type: array
+                items:
+                  type: object
+                  properties:
+                    audience:
+                      type: string
+                    code:
+                      type: string
+                    description:
+                      type: string
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    parent:
+                      type: string
+                      format: uuid
+                    registration:
+                      type: boolean
+                    required:
+                      type: boolean
+                    type:
+                      type: string
+                      format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/type:
+    post:
+      tags:
+      - Legal
+      summary: List object types belonging to a specific entity.
+      operationId: legal_type
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fields: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /legal/withdraw:
+    post:
+      tags:
+      - Legal
+      operationId: legal_withdraw
       responses:
         '200':
           $ref: '#/components/responses/Result'
@@ -19238,7 +19703,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Returns the address of an object.
+      summary: Returns the link of an object to an address.
       operationId: object_address_get
       requestBody:
         required: true
@@ -19577,7 +20042,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Remove all file attachments from an object.
+      summary: Remove all file attachments from an object; refused to a `readonly` account.
       operationId: object_file
       requestBody:
         required: true
@@ -19614,7 +20079,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Remove all file attachments from an object.
+      summary: Remove all file attachments from an object; refused to a `readonly` account.
       operationId: object_file_clear
       requestBody:
         required: true
@@ -19684,7 +20149,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Delete a file attachment from an object.
+      summary: Delete a file attachment from an object; refused to a `readonly` account.
       operationId: object_file_delete
       requestBody:
         required: true
@@ -19804,7 +20269,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Remove all file attachments from an object.
+      summary: Remove all file attachments from an object; refused to a `readonly` account.
       operationId: object_file_set
       requestBody:
         required: true
@@ -21389,6 +21854,46 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+  /ocpp/charge_point/configuration:
+    post:
+      tags:
+      - Log
+      operationId: ocpp_charge_point_configuration
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chargepoint: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /ocpp/charge_point/configuration/refresh:
+    post:
+      tags:
+      - Log
+      operationId: ocpp_charge_point_configuration_refresh
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chargepoint: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
   /ocpp/charge_point/device_model:
     post:
       tags:
@@ -21849,9 +22354,9 @@ paths:
         column filter so the dropdown always matches what's actually logged (no static-list drift). Always…
       description: Distinct OCPP action names present in ocpp.log for ONE station. Drives the dynamic
         "Команда" column filter so the dropdown always matches what's actually logged (no static-list
-        drift). Always scoped to a single station identity — STRICT, so a NULL identity returns no rows
-        (never the cross-station list, which would bypass the station ACL the caller is already constrained
-        by).
+        drift). Always scoped to a single station identity. After checking access a NULL identity returns
+        no rows (never the cross-station list, which would bypass the station ACL the caller is already
+        constrained by).
       operationId: ocpp_log_action
       requestBody:
         required: false
@@ -22691,6 +23196,41 @@ paths:
                   type: object
                   properties:
                     id:
+                      type: string
+                      format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /payment/receipt/list:
+    post:
+      tags:
+      - Payment
+      summary: 'The fiscal receipts YooKassa registered for a payment, oldest first: receipt id, type
+        (payment — приход, refund — возврат прихода), status, amount and currency of the receipt, fiscal_provider_id,…'
+      description: 'The fiscal receipts YooKassa registered for a payment, oldest first: receipt id, type
+        (payment — приход, refund — возврат прихода), status, amount and currency of the receipt, fiscal_provider_id,
+        ФН, ФД, ФП, registered_at.'
+      operationId: payment_receipt_list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  payment:
+                    type: string
+                    format: uuid
+              - type: array
+                items:
+                  type: object
+                  properties:
+                    payment:
                       type: string
                       format: uuid
       responses:
@@ -28972,6 +29512,10 @@ paths:
                   type: string
                 code:
                   type: string
+                consents:
+                  type: array
+                  items:
+                    type: string
                 name: {}
                 profile: {}
                 ticket:
@@ -29051,6 +29595,10 @@ paths:
                   example: null
                 code:
                   type: string
+                consents:
+                  type: array
+                  items:
+                    type: string
                 ticket:
                   type: string
                   format: uuid
@@ -30483,6 +31031,8 @@ paths:
                     format: uuid
                   description:
                     type: string
+                  free_volume:
+                    type: number
                   id:
                     type: string
                     format: uuid
@@ -30525,6 +31075,8 @@ paths:
                       format: uuid
                     description:
                       type: string
+                    free_volume:
+                      type: number
                     id:
                       type: string
                       format: uuid
@@ -30858,7 +31410,9 @@ paths:
         the promotional one while a promotion is in force over the plan); `plan_family` — the code of
         the marker''s product, the plan the portal compares; `promotion` — {code, label, starts_at, ends_at,
         after} while in force, ends_at the effective end (an early end included), exclusive; otherwise
-        null; `tiers` — the percent tiers of `product`, the shape of /pricing, null without tiers.'
+        null; `tiers` — the percent tiers of `product`, the shape of /pricing, null without tiers. Owner/admin
+        of the tenant (or a platform administrator) only: another member gets ERR-400-001; a non-administrator
+        with no tenant in the session gets ERR-400-210.'
       operationId: tenant_balance
       requestBody:
         required: false
@@ -31832,6 +32386,30 @@ paths:
         5XX:
           $ref: '#/components/responses/InternalError'
       operationId: transaction_get
+  /transaction/invoice:
+    post:
+      tags:
+      - Transaction
+      summary: Issues the invoice of a closed session that is not billable (its client an administrator
+        gave it afterwards) — an explicit action of the administrator. Platform administrator only.
+      operationId: transaction_invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
   /transaction/list:
     post:
       tags:
@@ -35617,6 +36195,262 @@ components:
         type: string
       description: Opaque value returned to the client unchanged.
   schemas:
+    mapStationsQuery:
+      type: object
+      description: Query of the map. Every key is optional; an empty body lists every station the caller
+        may see (no more than 500 rows unless reclimit says otherwise).
+      properties:
+        fields:
+          type: array
+          items:
+            type: string
+          description: Columns to return (names of mapStation). If not specified, all of them.
+          example:
+          - id
+          - latitude
+          - longitude
+          - status
+        filter:
+          $ref: '#/components/schemas/mapStationsFilter'
+        search:
+          type: array
+          description: 'Conditions for data selection. `field` is a column of mapStation; `compare` the
+            operator: EQL =, NEQ <>, LSS <, LEQ <=, GTR >, GEQ >=, GIN JSON containment, AND/OR/XOR/NOT
+            bitwise, ISN IS NULL and INN IS NOT NULL (no value), LKE LIKE and IKE ILIKE (the value carries
+            % itself), SIM SIMILAR TO, PSX ~, PSI ~*, PSN !~, PIN !~*. `valarr` (an array) replaces value
+            and means "one of"; with it `compare` is EQL or IN (one of, the default) or NOT IN (none of),
+            any other operator is refused, and `lstr`/`rstr` are not applied; `condition` joins the element
+            to the previous one (AND by default), `lstr`/`rstr` open and close brackets, which must balance.'
+          items:
+            type: object
+            properties:
+              condition:
+                type: string
+                enum:
+                - AND
+                - OR
+                default: AND
+              field:
+                type: string
+              compare:
+                type: string
+                enum:
+                - EQL
+                - NEQ
+                - LSS
+                - LEQ
+                - GTR
+                - GEQ
+                - GIN
+                - AND
+                - OR
+                - XOR
+                - NOT
+                - ISN
+                - INN
+                - LKE
+                - IKE
+                - SIM
+                - PSX
+                - PSI
+                - PSN
+                - PIN
+                - IN
+                - NOT IN
+                default: EQL
+              value:
+                description: A string, number or boolean.
+              valarr:
+                type: array
+                items: {}
+              lstr:
+                type: string
+              rstr:
+                type: string
+            required:
+            - field
+          example:
+          - field: latitude
+            compare: GEQ
+            value: '55.5'
+          - field: latitude
+            compare: LEQ
+            value: '56.0'
+        reclimit:
+          type: integer
+          description: Returns no more than the given number of rows; 0 or a negative value removes the
+            cap.
+          default: 500
+        recoffset:
+          type: integer
+          description: Skips the given number of rows.
+        orderby:
+          type: array
+          items:
+            type: string
+          description: Sort order, columns of mapStation with ASC or DESC.
+          example:
+          - tenantname
+          - name
+    mapStationsFilter:
+      type: object
+      description: 'Key/value filter over the columns of mapStation, all pairs ANDed. A scalar value means
+        equality, an array means "one of". A key that is not a column is refused with an error. `connectors`
+        is a column too, but a JSON array: it is not a filter key. Other operators — in `search`.'
+      properties:
+        id:
+          description: Station id, or an array of ids.
+          oneOf:
+          - type: string
+            format: uuid
+          - type: array
+            items:
+              type: string
+              format: uuid
+        name:
+          description: Station identity (OCPP), or an array of them.
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+        label:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+        address:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+        status:
+          description: State code of the station.
+          oneOf:
+          - type: string
+            enum:
+            - available
+            - unavailable
+            - faulted
+          - type: array
+            items:
+              type: string
+              enum:
+              - available
+              - unavailable
+              - faulted
+        latitude:
+          description: Exact latitude; for a box on the map use search with GEQ and LEQ.
+          oneOf:
+          - type: number
+          - type: array
+            items:
+              type: number
+        longitude:
+          description: Exact longitude; for a box on the map use search with GEQ and LEQ.
+          oneOf:
+          - type: number
+          - type: array
+            items:
+              type: number
+        connected:
+          type: boolean
+          description: The station is connected to the CSMS now.
+        operator:
+          description: Name of the station's network.
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+        free:
+          type: boolean
+        platform:
+          type: boolean
+        tenant:
+          description: Id of the station's organisation, or an array of ids.
+          oneOf:
+          - type: string
+            format: uuid
+          - type: array
+            items:
+              type: string
+              format: uuid
+        tenantname:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+      example:
+        status: available
+        connected: true
+    mapStation:
+      type: object
+      description: A station for the map (a row of api.map_stations).
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Station identity (OCPP).
+        label:
+          type: string
+          nullable: true
+          description: Station name in the current locale.
+        address:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        connected:
+          type: boolean
+          description: The station is connected to the CSMS now.
+        status:
+          type: string
+          enum:
+          - available
+          - unavailable
+          - faulted
+          description: State code of the station; only stations in a state of the type "enabled" are listed.
+        operator:
+          type: string
+          nullable: true
+          description: Name of the station's network in the current locale.
+        connectors:
+          type: array
+          nullable: true
+          description: 'Connectors of the station as the station card has them: id, chargepoint, connectorid,
+            evseid, label, status, state, statecode, statelabel, statetype, type, typecode (ac.connector
+            / dc.connector), typename, typedescription, charger, chargercode, chargername, chargerdescription,
+            mode, modecode, modename, modedescription, voltage, current, phases, reserved, charging, transaction,
+            reservation.'
+          items:
+            type: object
+            additionalProperties: true
+        free:
+          type: boolean
+          description: Listed because the caller is a member of the station's organisation (a member-only
+            station).
+        platform:
+          type: boolean
+          description: The station belongs to the platform organisation, the only place the driver's balance
+            pays for charging.
+        tenant:
+          type: string
+          format: uuid
+          description: Id of the station's organisation.
+        tenantname:
+          type: string
+          nullable: true
+          description: Name of the station's organisation in the current locale.
     type:
       type: object
       properties:
