@@ -14,8 +14,8 @@
 
 # ─── HTTP → HTTPS redirect (ACME-safe) ──────────────────────────────────────
 #
-# Single :80 server. ACME challenge is served as plain HTTP via
-# /.well-known/acme-challenge/, all other traffic 301'd to HTTPS via
+# The shared :80 server serves ACME challenges and /healthz over plain HTTP.
+# Its remaining traffic is redirected to HTTPS via
 # `location /` (NOT `if ($host = …) { return 301 …; }`, which executes in
 # the rewrite phase ahead of location matching and would intercept ACME
 # requests — breaking renewal at the worst possible moment, when the
@@ -50,6 +50,34 @@ server {
         root /var/www/certbot;
         try_files $uri =404;
         default_type "text/plain";
+    }
+
+    # Load balancer liveness probe. The backend heartbeat does not query the database.
+    location = /healthz {
+        limit_except GET HEAD { deny all; }
+        access_log off;
+
+        proxy_pass $backend_upstream/healthz;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "close";
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        resolver_timeout 2s;
+        proxy_connect_timeout 2s;
+        proxy_send_timeout 2s;
+        proxy_read_timeout 3s;
+        error_page 502 504 =503 @healthz_down;
+    }
+
+    location @healthz_down {
+        access_log off;
+        default_type text/plain;
+        add_header Cache-Control "no-store" always;
+        return 503 "down\n";
     }
 
     location / {
