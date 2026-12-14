@@ -8749,6 +8749,10 @@ paths:
                 id:
                   type: string
                   format: uuid
+                card:
+                  type: string
+                  format: uuid
+                preset: {}
           application/json:
             schema:
               type: object
@@ -8761,6 +8765,9 @@ paths:
                 preset:
                   type: object
                   example: null
+                card:
+                  type: string
+                  format: uuid
       responses:
         '200':
           description: Success.
@@ -9016,6 +9023,32 @@ paths:
         5XX:
           $ref: '#/components/responses/InternalError'
       operationId: connector_set
+  /connector/start/quote:
+    post:
+      tags:
+      - Connector
+      operationId: connector_start_quote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                card:
+                  type: string
+                  format: uuid
+                id:
+                  type: string
+                  format: uuid
+                preset: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
   /connector/status/set:
     post:
       tags:
@@ -11646,6 +11679,8 @@ paths:
             schema:
               type: object
               properties:
+                confirm:
+                  type: boolean
                 id:
                   type: string
                   format: uuid
@@ -11734,6 +11769,8 @@ paths:
             schema:
               type: object
               properties:
+                confirm:
+                  type: boolean
                 id:
                   type: string
                   format: uuid
@@ -31728,6 +31765,8 @@ paths:
                   type: string
                 locale:
                   type: string
+                phone:
+                  type: string
                 role:
                   type: string
       responses:
@@ -35935,7 +35974,7 @@ paths:
     post:
       tags:
       - Yookassa
-      operationId: yookassa_setup_session
+      summary: Start a YooKassa card binding.
       requestBody:
         required: false
         content:
@@ -35943,6 +35982,11 @@ paths:
             schema:
               type: object
               properties:
+                attempt:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: Client attempt identifier returned in the payment list as metadata.attempt.
                 cancel_url: {}
                 success_url: {}
                 tenant: {}
@@ -35953,6 +35997,7 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+      operationId: yookassa_setup_session
   /yookassa/type:
     post:
       tags:
