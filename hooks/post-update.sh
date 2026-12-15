@@ -18,4 +18,9 @@
 
 set -euo pipefail
 
+# Object storage settings into the registry (CONFIG\S3), when workdir/.env sets
+# the S3_* keys. Last and non-fatal: no running service depends on it.
+bash "$(dirname "${BASH_SOURCE[0]}")/../tools/s3-config.sh" \
+  || echo "WARN: object storage settings not written; rerun tools/s3-config.sh" >&2
+
 exit 0

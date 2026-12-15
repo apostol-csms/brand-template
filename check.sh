@@ -15,6 +15,7 @@
 #   [api]         GET https://cloud.${DOMAIN}/api/v1/ping → 200
 #   [auth]        GET https://auth.${DOMAIN}/login → 200 (sign-in page)
 #   [file_headers] /file/ on every host that serves it → nosniff and CSP sandbox
+#   [files]       files.<DOMAIN>, where its certificate is: no token → 401, other paths → 404
 #   [ocpp]        TCP connect :9220
 #   [frontend]    GET https://${DOMAIN}/ → 200 (landing)
 #   [tls]         cert expiry ≥ 7 days for a sample of subdomains
@@ -300,7 +301,7 @@ check_auth() {
 
 # /file/*: every answer of the file server carries nosniff and a Content-Security-Policy
 # (includes/file-headers.conf in the nginx image). A request without a token shows them: the refusal is not a PDF,
-# so its policy is the default one. pay. and driver. proxy only /file/public/.
+# so its policy is the default one. pay. proxies only /file/public/.
 check_file_headers() {
   if [[ "$DOMAIN" == "localhost" ]]; then
     record file_headers warn "DOMAIN=localhost — /file/ headers check skipped"
@@ -309,7 +310,7 @@ check_file_headers() {
   local HOST URL HEAD BAD="" N=0
   for HOST in cloud api cpo admin cs ws pay driver; do
     URL="https://${HOST}.${DOMAIN}/file/check-no-token"
-    case "$HOST" in pay|driver) URL="https://${HOST}.${DOMAIN}/file/public/check-no-file" ;; esac
+    case "$HOST" in pay) URL="https://${HOST}.${DOMAIN}/file/public/check-no-file" ;; esac
     set_resolve "${HOST}.${DOMAIN}"
     HEAD="$(curl -ks -D - -o /dev/null --max-time 5 "${RESOLVE_ARGS[@]}" "$URL" 2>/dev/null | tr -d '\r')"
     N=$((N + 1))
@@ -324,6 +325,42 @@ check_file_headers() {
     record file_headers fail "/file/ without nosniff or CSP sandbox (nginx image not rebuilt?): $BAD"
   else
     record file_headers ok "/file/ answers with nosniff and CSP sandbox on $N hosts"
+  fi
+}
+
+# files.<DOMAIN>: the address of stored files, served only where its certificate is on the node.
+# There: the certificate covers the name, /file/* without a token is refused, no other path is served.
+check_files() {
+  if [[ "$DOMAIN" == "localhost" ]]; then
+    record files warn "DOMAIN=localhost — files host check skipped"
+    return
+  fi
+  local HOST="files.${DOMAIN}" CERT OUT RC=0 CODE ROOT TRAV HEAD
+  CERT="/etc/letsencrypt/live/$HOST/fullchain.pem"
+  OUT="$(compose_cmd exec -T nginx sh -c "[ -f '$CERT' ] || exit 3; openssl x509 -in '$CERT' -noout -checkhost '$HOST'" </dev/null 2>&1)" || RC=$?
+  if (( RC == 3 )); then
+    record files ok "no certificate for $HOST — the host is not configured"
+    return
+  elif [[ "$OUT" == *"does NOT match certificate"* ]]; then
+    record files fail "$CERT does not cover $HOST"
+    return
+  elif [[ "$OUT" != *"does match certificate"* ]]; then
+    record files fail "could not read the certificate of $HOST in nginx (rc=$RC)"
+    return
+  fi
+  set_resolve "$HOST"
+  HEAD="$(curl -ks -D - -o /dev/null --max-time 5 "${RESOLVE_ARGS[@]}" "https://$HOST/file/check-no-token" 2>/dev/null | tr -d '\r')"
+  CODE="$(awk 'NR==1{print $2}' <<<"$HEAD")"
+  ROOT="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 "${RESOLVE_ARGS[@]}" "https://$HOST/api/v1/ping" 2>/dev/null)"
+  TRAV="$(curl -ks --path-as-is -o /dev/null -w '%{http_code}' --max-time 5 \
+            "${RESOLVE_ARGS[@]}" "https://$HOST/api/../file/check-no-token" 2>/dev/null)"
+  if [[ "$CODE" != "401" || "$ROOT" != "404" || "$TRAV" != "404" ]]; then
+    record files fail "https://$HOST: /file/ without a token → ${CODE:-no answer} (want 401); /api/v1/ping → $ROOT, a dot-segment path → $TRAV (want 404). A certificate issued after the start needs nginx recreated"
+  elif ! grep -qix 'x-content-type-options: nosniff' <<<"$HEAD" \
+    || ! grep -qix 'content-security-policy: sandbox' <<<"$HEAD"; then
+    record files fail "https://$HOST: /file/ without nosniff or CSP sandbox"
+  else
+    record files ok "https://$HOST: /file/ without a token → 401, other paths → 404"
   fi
 }
 
@@ -537,6 +574,7 @@ if [[ -f "$WORKDIR/.env" ]]; then
   check_api_ping
   check_auth
   check_file_headers
+  check_files
   check_ocpp_tcp
   check_frontend_landing
   check_tls

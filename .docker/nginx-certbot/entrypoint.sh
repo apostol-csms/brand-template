@@ -80,6 +80,16 @@ envsubst '$DOMAIN $NGINX_PROXY_PROTO_OPTS' \
   < /etc/nginx/conf.d/default.conf.template \
   > /etc/nginx/conf.d/default.conf
 
+# files.<DOMAIN>: the address of stored files. Only with its certificate on the node — a
+# deployment that has not issued one keeps starting (nginx refuses a missing file).
+if [ -f "/etc/letsencrypt/live/files.${DOMAIN}/fullchain.pem" ] && [ -f "/etc/letsencrypt/live/files.${DOMAIN}/privkey.pem" ]; then
+  envsubst '$DOMAIN $NGINX_PROXY_PROTO_OPTS' \
+    < /etc/nginx/conf.d/files.conf.template \
+    >> /etc/nginx/conf.d/default.conf
+else
+  echo "edge: no certificate for files.${DOMAIN} — the host is not served" >&2
+fi
+
 # The RSA pair next to ECDSA on the stations' hosts, when issued.
 /usr/local/bin/tls-rsa
 

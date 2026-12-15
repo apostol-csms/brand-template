@@ -27,6 +27,8 @@ COPY ./certbot/letsencrypt /etc/letsencrypt
 # Копирование конфигурации Nginx
 COPY ./nginx.conf /etc/nginx/nginx.conf
 COPY ./default.conf.template /etc/nginx/conf.d/default.conf.template
+# files.<DOMAIN> (stored files only); entrypoint.sh renders it when its certificate is there.
+COPY ./files.conf.template /etc/nginx/conf.d/files.conf.template
 COPY ./includes/ /etc/nginx/includes/
 
 # Копирование Swagger UI / API docs

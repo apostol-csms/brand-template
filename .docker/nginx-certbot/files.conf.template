@@ -1,0 +1,49 @@
+
+# ─── files.${DOMAIN} ───────────────────────────────────────────────────
+#
+# The address of stored files: the file server only (GET /file/*). The backend
+# answers 401 without a valid token and checks the caller's right to the file;
+# no other path of the platform is served on this host.
+#
+# Appended by entrypoint.sh ONLY when live/files.${DOMAIN} is on the node: nginx
+# refuses to start with a missing certificate, so a deployment that has not
+# issued one keeps its previous configuration.
+
+server {
+    listen 443 ssl$NGINX_PROXY_PROTO_OPTS;
+    include /etc/nginx/includes/uri-guard.conf;
+
+    server_name files.${DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/files.${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/files.${DOMAIN}/privkey.pem;
+
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    ssl_stapling off;
+    server_tokens off;
+
+    location ^~ /file/ {
+        limit_except GET { deny all; }
+        # The location is chosen by the normalised path while proxy_pass sends the request line as it came:
+        # without this line a path with dot segments would reach the backend outside /file/.
+        if ($request_uri !~ "^/file/") { return 404; }
+
+        include /etc/nginx/includes/file-headers.conf;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "private, no-store" always;
+
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "close";
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location / {
+        return 404;
+    }
+}

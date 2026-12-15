@@ -194,6 +194,11 @@ the host and wait for propagation **before** issuing certificates:
 <domain>  www  cloud  cpo  cs  admin  driver  pay  auth  api  ws  ocpp
 ```
 
+`files.<domain>` is optional, a separate address of stored files (`/file/*` only).
+Point the name at the host, issue its certificate (`--cert-name files.<domain>`; on a
+running node with `--webroot -w /var/www/certbot` inside the `nginx` container), then
+recreate `nginx`: the host is served only when the certificate is there at its start.
+
 `ws` and `ocpp` are the two that get forgotten, and each is a separate
 failure a long way downstream — websockets dead, stations unable to
 connect.

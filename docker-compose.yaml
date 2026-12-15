@@ -102,6 +102,7 @@ services:
           - cpo.${DOMAIN:-localhost}
           - cs.${DOMAIN:-localhost}
           - driver.${DOMAIN:-localhost}
+          - files.${DOMAIN:-localhost}
           - admin.${DOMAIN:-localhost}
           - landing.${DOMAIN:-localhost}
           - ocpp.${DOMAIN:-localhost}

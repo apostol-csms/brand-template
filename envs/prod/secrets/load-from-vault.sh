@@ -130,6 +130,8 @@ case "$PROVIDER" in
     export GOOGLE_CLIENT_SECRET="$(vget google_client_secret)"
     export YANDEX_CLIENT_ID="$(vget yandex_client_id)"
     export YANDEX_CLIENT_SECRET="$(vget yandex_client_secret)"
+    export S3_ENDPOINT="$(vget s3_endpoint)" S3_BUCKET="$(vget s3_bucket)" S3_REGION="$(vget s3_region)"
+    export S3_ACCESS_KEY="$(vget s3_access_key)" S3_SECRET_KEY="$(vget s3_secret_key)"
     ;;
 
   aws-sm)
@@ -167,6 +169,8 @@ case "$PROVIDER" in
     export GOOGLE_CLIENT_SECRET="$(smget google-client-secret)"
     export YANDEX_CLIENT_ID="$(smget yandex-client-id)"
     export YANDEX_CLIENT_SECRET="$(smget yandex-client-secret)"
+    export S3_ENDPOINT="$(smget s3-endpoint)" S3_BUCKET="$(smget s3-bucket)" S3_REGION="$(smget s3-region)"
+    export S3_ACCESS_KEY="$(smget s3-access-key)" S3_SECRET_KEY="$(smget s3-secret-key)"
     ;;
 
   *)
@@ -231,6 +235,8 @@ OPTIONAL=(
   OPENAI_API_KEY ANTHROPIC_API_KEY PERPLEXITY_API_KEY
   YANDEX_API_KEY YANDEX_FOLDER_ID GIGACHAT_API_KEY
   BRAND_GIT_TOKEN
+  # Object storage for files: tools/s3-config.sh writes them into the registry.
+  S3_ENDPOINT S3_BUCKET S3_REGION S3_ACCESS_KEY S3_SECRET_KEY
   CURRENT_KEY
   AUTH_WEBAPP_PRIMARY AUTH_WEBAPP_CHANNELS AUTH_DRIVER_PRIMARY AUTH_DRIVER_CHANNELS
 )
