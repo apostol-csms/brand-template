@@ -14,6 +14,7 @@
 #   [postgres]    pg_isready from inside the container
 #   [api]         GET https://cloud.${DOMAIN}/api/v1/ping → 200
 #   [auth]        GET https://auth.${DOMAIN}/login → 200 (sign-in page)
+#   [file_headers] /file/ on every host that serves it → nosniff and CSP sandbox
 #   [ocpp]        TCP connect :9220
 #   [frontend]    GET https://${DOMAIN}/ → 200 (landing)
 #   [tls]         cert expiry ≥ 7 days for a sample of subdomains
@@ -297,6 +298,35 @@ check_auth() {
   fi
 }
 
+# /file/*: every answer of the file server carries nosniff and a Content-Security-Policy
+# (includes/file-headers.conf in the nginx image). A request without a token shows them: the refusal is not a PDF,
+# so its policy is the default one. pay. and driver. proxy only /file/public/.
+check_file_headers() {
+  if [[ "$DOMAIN" == "localhost" ]]; then
+    record file_headers warn "DOMAIN=localhost — /file/ headers check skipped"
+    return
+  fi
+  local HOST URL HEAD BAD="" N=0
+  for HOST in cloud api cpo admin cs ws pay driver; do
+    URL="https://${HOST}.${DOMAIN}/file/check-no-token"
+    case "$HOST" in pay|driver) URL="https://${HOST}.${DOMAIN}/file/public/check-no-file" ;; esac
+    set_resolve "${HOST}.${DOMAIN}"
+    HEAD="$(curl -ks -D - -o /dev/null --max-time 5 "${RESOLVE_ARGS[@]}" "$URL" 2>/dev/null | tr -d '\r')"
+    N=$((N + 1))
+    if [[ -z "$HEAD" ]]; then
+      BAD+="${BAD:+, }$HOST (no answer)"
+    elif ! grep -qix 'x-content-type-options: nosniff' <<<"$HEAD" \
+      || ! grep -qix 'content-security-policy: sandbox' <<<"$HEAD"; then
+      BAD+="${BAD:+, }$HOST"
+    fi
+  done
+  if [[ -n "$BAD" ]]; then
+    record file_headers fail "/file/ without nosniff or CSP sandbox (nginx image not rebuilt?): $BAD"
+  else
+    record file_headers ok "/file/ answers with nosniff and CSP sandbox on $N hosts"
+  fi
+}
+
 check_ocpp_tcp() {
   if timeout 3 bash -c '</dev/tcp/localhost/9220' 2>/dev/null; then
     record ocpp ok ":9220 reachable"
@@ -506,6 +536,7 @@ if [[ -f "$WORKDIR/.env" ]]; then
   check_postgres
   check_api_ping
   check_auth
+  check_file_headers
   check_ocpp_tcp
   check_frontend_landing
   check_tls
