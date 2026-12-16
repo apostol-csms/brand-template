@@ -13,6 +13,7 @@
 #   [spa_env]     frontend/driver/pay/auth carry no secret-looking variable names
 #   [postgres]    pg_isready from inside the container
 #   [api]         GET https://cloud.${DOMAIN}/healthz → 200
+#   [healthz]     GET http://127.0.0.1/healthz → 200 (balancer path: backend and ocpp are up)
 #   [auth]        GET https://auth.${DOMAIN}/login → 200 (sign-in page)
 #   [file_headers] /file/ on every host that serves it → nosniff and CSP sandbox
 #   [files]       files.<DOMAIN>, where its certificate is: no token → 401, other paths → 404
@@ -280,6 +281,23 @@ check_api_health() {
     record api warn "$URL → $CODE (expected for dev without DNS)"
   else
     record api fail "$URL → $CODE"
+  fi
+}
+
+# The load balancer's path on plain :80: 200 only while both the backend and ocpp answer. [api] above sees
+# the backend alone, [ocpp] below only an open port, which a hung process keeps. Loopback, so no DNS or
+# certificate is involved. 301: the running nginx image predates the location.
+check_healthz() {
+  local URL="http://127.0.0.1/healthz" CODE
+  CODE="$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 "$URL" 2>/dev/null)"
+  if [[ "$CODE" == "200" ]]; then
+    record healthz ok "$URL → 200 (backend and ocpp)"
+  elif [[ "$CODE" == "301" ]]; then
+    record healthz warn "$URL → 301: the nginx image has no /healthz on :80 — rebuild it"
+  elif [[ "$DOMAIN" == "localhost" ]]; then
+    record healthz warn "$URL → $CODE"
+  else
+    record healthz fail "$URL → $CODE (503: backend or ocpp does not answer)"
   fi
 }
 
@@ -575,6 +593,7 @@ if [[ -f "$WORKDIR/.env" ]]; then
   check_spa_env
   check_postgres
   check_api_health
+  check_healthz
   check_auth
   check_file_headers
   check_files

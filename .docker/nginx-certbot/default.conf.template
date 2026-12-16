@@ -53,11 +53,16 @@ server {
         default_type "text/plain";
     }
 
-    # Load balancer liveness probe. The backend heartbeat does not query the database.
+    # Liveness of this node for a load balancer: 200 while BOTH the backend and the Central System (ocpp) of
+    # this node answer their /healthz; neither queries the database. ocpp is asked first, through auth_request.
+    # Either one down, absent from Docker DNS or hung answers 503 within a few seconds. A balancer may close
+    # every connection of the node on the first 503, and recreating ocpp takes seconds: let it tolerate several
+    # failures in a row. /healthz of the HTTPS hosts (includes/proxy-backend.conf) reports the backend alone.
     location = /healthz {
         limit_except GET HEAD { deny all; }
         access_log off;
 
+        auth_request /_healthz_ocpp;
         proxy_pass $backend_upstream/healthz;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
@@ -71,7 +76,27 @@ server {
         proxy_connect_timeout 2s;
         proxy_send_timeout 2s;
         proxy_read_timeout 3s;
-        error_page 502 504 =503 @healthz_down;
+        # 500 is what auth_request makes of a failed ocpp probe.
+        error_page 500 502 504 =503 @healthz_down;
+    }
+
+    # The ocpp half of /healthz. Asks the `ocpp` service of this node, never the cs_nodes group: the group
+    # answers while any other node is alive. Subrequest only; a request from outside gets 404.
+    location = /_healthz_ocpp {
+        internal;
+        access_log off;
+
+        set $ocpp_self "http://ocpp:9220";
+        proxy_pass $ocpp_self/healthz;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "close";
+        resolver_timeout 2s;
+        proxy_connect_timeout 2s;
+        proxy_send_timeout 2s;
+        proxy_read_timeout 3s;
     }
 
     location @healthz_down {

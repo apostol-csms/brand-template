@@ -466,6 +466,7 @@ Selected checks:
 | `containers` | All compose services `running` + `healthy` |
 | `postgres` | `pg_isready` from inside the container |
 | `api` | `GET https://cloud.${DOMAIN}/healthz` → 200 |
+| `healthz` | `GET http://127.0.0.1/healthz` → 200: the load balancer path on `:80`, backend and `ocpp` both answer; either one down or hung → 503 |
 | `files` | Where the certificate exists, anonymous `/file/` → 401 with file headers, `/api/v1/ping` and `/healthz` → 404 |
 | `auth` | `GET https://auth.${DOMAIN}/login` → 200 (the sign-in page) |
 | `ocpp` | TCP `:9220` reachable |
