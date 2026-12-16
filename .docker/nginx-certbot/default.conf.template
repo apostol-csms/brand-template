@@ -98,6 +98,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name cloud.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/cloud.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/cloud.${DOMAIN}/privkey.pem;
@@ -122,6 +123,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name pay.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     include /etc/nginx/includes/signin-limited.conf;
 
@@ -284,6 +286,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name api.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/api.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/api.${DOMAIN}/privkey.pem;
@@ -305,6 +308,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name cpo.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/cpo.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/cpo.${DOMAIN}/privkey.pem;
@@ -328,6 +332,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name driver.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     include /etc/nginx/includes/signin-limited.conf;
 
@@ -420,6 +425,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name admin.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/admin.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/admin.${DOMAIN}/privkey.pem;
@@ -442,6 +448,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name cs.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/cs.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/cs.${DOMAIN}/privkey.pem;
@@ -616,6 +623,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name auth.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/auth.${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/auth.${DOMAIN}/privkey.pem;
@@ -707,6 +715,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name ${DOMAIN} www.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
@@ -753,6 +762,7 @@ server {
     include /etc/nginx/includes/uri-guard.conf;
 
     server_name ws.${DOMAIN};
+    include /etc/nginx/includes/public-v1-guard.conf;
 
     include /etc/nginx/includes/signin-limited.conf;
     if ($soap_refused) { return 444; }   # map $soap_refused, nginx.conf
