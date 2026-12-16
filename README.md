@@ -278,7 +278,9 @@ anything.
 
 ```bash
 ssh <host> 'cd /opt/<code>/csms && ./check.sh'        # expect: all green
-curl -s https://api.<domain>/api/v1/license/status | jq .
+# Run on the deployment host. Expect an active license.
+docker exec backend curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:4977/api/v1/license/status \
+  | jq -e '{status, edition} | select(.status == "active")'
 curl -s https://api.<domain>/api/v1/manifest | grep -c "<some other brand>"   # expect 0
 ```
 
@@ -457,13 +459,14 @@ The next `update.sh` prints `postgres: running container matches compose`.
 
 ### check.sh — health verification
 
-Runs 10 checks:
+Selected checks:
 
 | Check | Pass criterion |
 |-------|----------------|
 | `containers` | All compose services `running` + `healthy` |
 | `postgres` | `pg_isready` from inside the container |
-| `api` | `GET https://${DOMAIN}/api/v1/ping` → 200 |
+| `api` | `GET https://cloud.${DOMAIN}/healthz` → 200 |
+| `files` | Where the certificate exists, anonymous `/file/` → 401 with file headers, `/api/v1/ping` and `/healthz` → 404 |
 | `auth` | `GET https://auth.${DOMAIN}/login` → 200 (the sign-in page) |
 | `ocpp` | TCP `:9220` reachable |
 | `frontend` | `GET https://${DOMAIN}/` → 200/301/302 |
@@ -664,7 +667,7 @@ Likely DNS not pointing at this host, or TLS cert not yet issued. Check:
 
 ```bash
 dig +short A cloud.<domain>
-curl -v https://cloud.<domain>/api/v1/ping
+curl -v https://cloud.<domain>/healthz
 ```
 
 Fix DNS + certbot, then re-run `check.sh`.

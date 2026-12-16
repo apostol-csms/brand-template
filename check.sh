@@ -12,7 +12,7 @@
 #   [restart]     no long-running container with restart policy "no"
 #   [spa_env]     frontend/driver/pay/auth carry no secret-looking variable names
 #   [postgres]    pg_isready from inside the container
-#   [api]         GET https://cloud.${DOMAIN}/api/v1/ping → 200
+#   [api]         GET https://cloud.${DOMAIN}/healthz → 200
 #   [auth]        GET https://auth.${DOMAIN}/login → 200 (sign-in page)
 #   [file_headers] /file/ on every host that serves it → nosniff and CSP sandbox
 #   [files]       files.<DOMAIN>, where its certificate is: no token → 401, other paths → 404
@@ -264,12 +264,12 @@ check_postgres() {
   fi
 }
 
-check_api_ping() {
+check_api_health() {
   # Bare DOMAIN serves the landing SPA; the API lives on the cloud/cpo/
   # cs/admin subdomains. cloud is the canonical one for health probes.
   local HOST="cloud.${DOMAIN}"
   [[ "$DOMAIN" == "localhost" ]] && HOST="$DOMAIN"
-  local URL="https://${HOST}/api/v1/ping"
+  local URL="https://${HOST}/healthz"
   local CODE
   set_resolve "$HOST"
   CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 \
@@ -335,7 +335,7 @@ check_files() {
     record files warn "DOMAIN=localhost — files host check skipped"
     return
   fi
-  local HOST="files.${DOMAIN}" CERT OUT RC=0 CODE ROOT TRAV HEAD
+  local HOST="files.${DOMAIN}" CERT OUT RC=0 CODE PING HEALTH TRAV HEAD
   CERT="/etc/letsencrypt/live/$HOST/fullchain.pem"
   OUT="$(compose_cmd exec -T nginx sh -c "[ -f '$CERT' ] || exit 3; openssl x509 -in '$CERT' -noout -checkhost '$HOST'" </dev/null 2>&1)" || RC=$?
   if (( RC == 3 )); then
@@ -351,11 +351,14 @@ check_files() {
   set_resolve "$HOST"
   HEAD="$(curl -ks -D - -o /dev/null --max-time 5 "${RESOLVE_ARGS[@]}" "https://$HOST/file/check-no-token" 2>/dev/null | tr -d '\r')"
   CODE="$(awk 'NR==1{print $2}' <<<"$HEAD")"
-  ROOT="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 "${RESOLVE_ARGS[@]}" "https://$HOST/api/v1/ping" 2>/dev/null)"
+  # The legacy API is expected to return 404 on files. /healthz also has to
+  # return 404 here, including when the edge-wide legacy API guard is enabled.
+  PING="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 "${RESOLVE_ARGS[@]}" "https://$HOST/api/v1/ping" 2>/dev/null)"
+  HEALTH="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 "${RESOLVE_ARGS[@]}" "https://$HOST/healthz" 2>/dev/null)"
   TRAV="$(curl -ks --path-as-is -o /dev/null -w '%{http_code}' --max-time 5 \
             "${RESOLVE_ARGS[@]}" "https://$HOST/api/../file/check-no-token" 2>/dev/null)"
-  if [[ "$CODE" != "401" || "$ROOT" != "404" || "$TRAV" != "404" ]]; then
-    record files fail "https://$HOST: /file/ without a token → ${CODE:-no answer} (want 401); /api/v1/ping → $ROOT, a dot-segment path → $TRAV (want 404). A certificate issued after the start needs nginx recreated"
+  if [[ "$CODE" != "401" || "$PING" != "404" || "$HEALTH" != "404" || "$TRAV" != "404" ]]; then
+    record files fail "https://$HOST: /file/ without a token → ${CODE:-no answer} (want 401); /api/v1/ping → $PING, /healthz → $HEALTH, a dot-segment path → $TRAV (want 404 for all three). A certificate issued after the start needs nginx recreated"
   elif ! grep -qix 'x-content-type-options: nosniff' <<<"$HEAD" \
     || ! grep -qix 'content-security-policy: sandbox' <<<"$HEAD"; then
     record files fail "https://$HOST: /file/ without nosniff or CSP sandbox"
@@ -571,7 +574,7 @@ if [[ -f "$WORKDIR/.env" ]]; then
   check_restart
   check_spa_env
   check_postgres
-  check_api_ping
+  check_api_health
   check_auth
   check_file_headers
   check_files
