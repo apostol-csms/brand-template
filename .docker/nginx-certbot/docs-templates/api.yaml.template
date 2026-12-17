@@ -1063,7 +1063,8 @@ paths:
     post:
       tags:
       - Admin
-      summary: Deletes all expired areas that have no associated documents.
+      summary: Deletes all expired areas that have no associated documents. An area another transaction
+        is changing is waited for, then judged by its new state.
       operationId: admin_area_clear
       responses:
         '200':
@@ -8428,7 +8429,7 @@ paths:
     post:
       tags:
       - Comment
-      summary: Delete a comment (owner or administrator only).
+      summary: 'Delete a comment: the owner while he may read the object, an administrator always.'
       operationId: comment_delete
       requestBody:
         required: true
@@ -8459,7 +8460,7 @@ paths:
     post:
       tags:
       - Comment
-      summary: Retrieve a single comment by identifier (with access check).
+      summary: Retrieve a single comment by identifier.
       operationId: comment_get
       requestBody:
         required: true
@@ -16255,8 +16256,8 @@ paths:
     post:
       tags:
       - Message
-      summary: Create a mass push campaign to every registered user (snapshot now, dispatch batch by batch
-        by api.broadcast_run).
+      summary: Create a mass push campaign for consenting recipients (snapshot now, dispatch batch by
+        batch by api.broadcast_run).
       operationId: message_send_push_all
       requestBody:
         required: true
@@ -30069,6 +30070,18 @@ paths:
       tags:
       - Stripe
       operationId: stripe_connect_onboard
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /stripe/connect/stop:
+    post:
+      tags:
+      - Stripe
+      operationId: stripe_connect_stop
       responses:
         '200':
           $ref: '#/components/responses/Result'
