@@ -583,6 +583,13 @@ services:
     networks:
       - lan-network
     restart: unless-stopped
+    # The one setting the PWA takes from the stand: the image's
+    # /docker-entrypoint.d/40-runtime-config.sh checks it (whole seconds
+    # 1..2147483) and writes only the number to /runtime-config.json; unset
+    # or invalid = the PWA's 60 s. Changed value -> recreate this container.
+    # Do not override `command:` - the entrypoint scripts run only with nginx in CMD.
+    environment:
+      DRIVER_AI_ANSWER_TIMEOUT_SEC: ${DRIVER_AI_ANSWER_TIMEOUT_SEC:-}
     healthcheck: *spa-healthcheck
 
   pay:
