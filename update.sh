@@ -19,11 +19,11 @@
 #      — --diff-compose reports and exits here
 #   3. reload secrets (they may have rotated), re-pin PLATFORM_VERSION into
 #      workdir/.env, refuse to continue if any CHANGE_ME survives
-#   4. docker compose pull --ignore-buildable — EVERY platform image named in
-#      compose (db, backend, ocpp, webapp, driver, pay, auth, ai-service, report-service), not
-#      a fixed pair. A tag published for only some of them fails the whole run
-#      right here — which is what makes --platform=<pre-release> unusable
-#      unless every image carries that tag.
+#   4. docker pull of EVERY image compose names: platform images (csms-*) must
+#      arrive, a tag published for only some of them fails the whole run
+#      right here; base/third-party images are tolerated from the local copy
+#      when their pull fails or hangs (PULL_TIMEOUT, PULL_AUX_TIMEOUT). This is what makes
+#      --platform=<pre-release> unusable unless every image carries that tag.
 #   5. (nothing to git-pull: Phase 10 ships every platform component as an
 #      image. landing is the only brand-built frontend and lives in ../landing)
 #   6. render per-app env via envs/<env>/render.sh, when the brand has one
@@ -261,21 +261,58 @@ registry_login() {
   printf '%s' "$RP" | docker login "$HOST" -u "$RU" --password-stdin
 }
 
+# Platform images (<REGISTRY>/csms-*) must arrive: a failed or hung pull
+# stops the update. Every other image (base images, third-party tools) is
+# pulled with a time limit; if that fails or hangs, a copy already on the
+# host is used and the run goes on — an unchanged `postgres:18` must not
+# hold a roll-out. A missing aux image with no local copy still stops it.
+PULL_TIMEOUT="${PULL_TIMEOUT:-1800}"        # seconds per platform image
+PULL_AUX_TIMEOUT="${PULL_AUX_TIMEOUT:-180}" # seconds per other image
+
+pull_one() {   # pull_one <image> <platform|aux>
+  local IMG="$1" KIND="$2" LIMIT="$PULL_TIMEOUT"
+  [[ "$KIND" == aux ]] && LIMIT="$PULL_AUX_TIMEOUT"
+  log "pull $IMG ($KIND, limit ${LIMIT}s)"
+  if run timeout "$LIMIT" docker pull --quiet "$IMG" >/dev/null; then return 0; fi
+  if [[ "$KIND" == aux && $DRY_RUN -eq 0 ]] && docker image inspect "$IMG" >/dev/null 2>&1; then
+    warn "pull $IMG failed or timed out — keeping the local copy"
+    return 0
+  fi
+  warn "pull $IMG failed ($KIND)"
+  return 1
+}
+
 pull_images() {
   registry_login
-  log "pull all platform images for $PLATFORM_VERSION (Phase 10)"
-  # `compose pull` reads images from compose itself — picks up
-  # PLATFORM_VERSION from workdir/.env automatically and skips the
-  # remaining build: contexts (landing + infra). Profile-restricted
-  # services (platform-service on `gateway`) are not in the default
-  # pull set — pull them explicitly with their profile so an enabled
-  # brand never falls back to a stale local tag.
-  run compose_cmd pull --ignore-buildable
-  local PROFILES
+  log "pull images for $PLATFORM_VERSION"
+  # The image list comes from compose itself (PLATFORM_VERSION, REGISTRY and
+  # BASE_REGISTRY resolved from workdir/.env); services with a build:
+  # context are not pulled.
+  local IMGS=() IMG PROFILES
+  mapfile -t IMGS < <(compose_cmd config --format json 2>/dev/null \
+    | jq -r '.services[] | select(.build == null) | .image // empty' | sort -u)
+  if [[ ${#IMGS[@]} -eq 0 ]]; then
+    warn "compose lists no images — falling back to a plain compose pull"
+    run compose_cmd pull --ignore-buildable
+  fi
+  local FAILED=0
+  for IMG in "${IMGS[@]}"; do
+    if [[ "$IMG" == */csms-* ]]; then pull_one "$IMG" platform || FAILED=1
+    else pull_one "$IMG" aux || FAILED=1; fi
+  done
+  # Profile-restricted services (platform-service on `gateway`) are not in
+  # the default set — pull them explicitly so an enabled brand never falls
+  # back to a stale local tag.
   PROFILES="$(env_get COMPOSE_PROFILES || true)"
   if [[ ",${PROFILES:-}," == *",gateway,"* ]]; then
     log "gateway profile active — pull platform-service explicitly"
-    run compose_cmd pull --ignore-buildable platform-service
+    IMG="$(compose_cmd --profile gateway config --format json 2>/dev/null \
+      | jq -r '.services["platform-service"].image // empty')"
+    [[ -n "$IMG" ]] && { pull_one "$IMG" platform || FAILED=1; }
+  fi
+  if [[ $FAILED -ne 0 ]]; then
+    echo "ERROR: image pull failed — update stopped before any change to the running site" >&2
+    exit 1
   fi
 }
 
