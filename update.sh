@@ -273,8 +273,9 @@ pull_one() {   # pull_one <image> <platform|aux>
   local IMG="$1" KIND="$2" LIMIT="$PULL_TIMEOUT"
   [[ "$KIND" == aux ]] && LIMIT="$PULL_AUX_TIMEOUT"
   log "pull $IMG ($KIND, limit ${LIMIT}s)"
-  if run timeout "$LIMIT" docker pull --quiet "$IMG" >/dev/null; then return 0; fi
-  if [[ "$KIND" == aux && $DRY_RUN -eq 0 ]] && docker image inspect "$IMG" >/dev/null 2>&1; then
+  if [[ $DRY_RUN -eq 1 ]]; then run timeout "$LIMIT" docker pull --quiet "$IMG"; return 0; fi
+  if timeout --foreground -k 10 "$LIMIT" docker pull --quiet "$IMG" >/dev/null; then return 0; fi
+  if [[ "$KIND" == aux ]] && docker image inspect "$IMG" >/dev/null 2>&1; then
     warn "pull $IMG failed or timed out — keeping the local copy"
     return 0
   fi
@@ -289,15 +290,17 @@ pull_images() {
   # BASE_REGISTRY resolved from workdir/.env); services with a build:
   # context are not pulled.
   local IMGS=() IMG PROFILES
-  mapfile -t IMGS < <(compose_cmd config --format json 2>/dev/null \
-    | jq -r '.services[] | select(.build == null) | .image // empty' | sort -u)
+  local CFG
+  if ! CFG="$(compose_cmd config --format json)"; then
+    echo "ERROR: compose config failed — cannot list the images to pull" >&2; exit 1
+  fi
+  mapfile -t IMGS < <(jq -r '.services[] | select(.build == null) | .image // empty' <<<"$CFG" | sort -u)
   if [[ ${#IMGS[@]} -eq 0 ]]; then
-    warn "compose lists no images — falling back to a plain compose pull"
-    run compose_cmd pull --ignore-buildable
+    echo "ERROR: compose lists no images to pull (is jq installed?)" >&2; exit 1
   fi
   local FAILED=0
   for IMG in "${IMGS[@]}"; do
-    if [[ "$IMG" == */csms-* ]]; then pull_one "$IMG" platform || FAILED=1
+    if [[ "${IMG##*/}" == csms-* ]]; then pull_one "$IMG" platform || FAILED=1
     else pull_one "$IMG" aux || FAILED=1; fi
   done
   # Profile-restricted services (platform-service on `gateway`) are not in
@@ -306,9 +309,10 @@ pull_images() {
   PROFILES="$(env_get COMPOSE_PROFILES || true)"
   if [[ ",${PROFILES:-}," == *",gateway,"* ]]; then
     log "gateway profile active — pull platform-service explicitly"
-    IMG="$(compose_cmd --profile gateway config --format json 2>/dev/null \
-      | jq -r '.services["platform-service"].image // empty')"
-    [[ -n "$IMG" ]] && { pull_one "$IMG" platform || FAILED=1; }
+    IMG="$(compose_cmd --profile gateway config --format json \
+      | jq -r '.services["platform-service"].image // empty')" || IMG=""
+    if [[ -n "$IMG" ]]; then pull_one "$IMG" platform || FAILED=1
+    else warn "platform-service image not resolved"; FAILED=1; fi
   fi
   if [[ $FAILED -ne 0 ]]; then
     echo "ERROR: image pull failed — update stopped before any change to the running site" >&2
