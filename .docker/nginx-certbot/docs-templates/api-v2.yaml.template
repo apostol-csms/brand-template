@@ -27133,6 +27133,9 @@ paths:
       - invoices
   /api/v2/invoices/actions/settle-debt:
     post:
+      description: 'The client being settled (the caller''s own, or the tenant given) on the registry
+        list of clients whose payments are not served (ClientBlacklist) is refused with 403 ERR-403-382
+        after the access checks and before the debt is read: nothing is charged.'
       operationId: invoices_settle_debt
       parameters:
       - description: 'Optional. The same key with the same body replays the stored answer (marked Idempotency-Replayed:
@@ -27359,7 +27362,9 @@ paths:
         resumed). Allowed to the invoice''s own client and to an owner or admin member of the tenant it
         is billed to; a payment in flight or a hold being released refuses the retry (200 with ok false
         and a message). The request to the payment provider and the handling of its answer are the function''s,
-        as through v1 /invoice/retry.'
+        as through v1 /invoice/retry. An invoice billed to a client on the registry list of clients whose
+        payments are not served (ClientBlacklist) is refused with 403 ERR-403-382, whoever asks, after
+        the ownership checks and before the state is looked at: nothing is charged.'
       operationId: invoices_retry
       parameters:
       - description: Identifier of the invoice. A UUID; anything else is refused with 400 before the database.
@@ -27387,7 +27392,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: The invoice id is not a UUID, a key other than return_url, or the database refuses
-            the retry (no access, a payment in flight, an invoice that cannot be retried).
+            the retry (a payment in flight, an invoice that cannot be retried).
         '401':
           content:
             application/problem+json:

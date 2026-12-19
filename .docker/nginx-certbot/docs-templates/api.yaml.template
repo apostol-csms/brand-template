@@ -30776,8 +30776,7 @@ paths:
       tags:
       - Tariff
       summary: Replaces the entire tariff schedule for a network/service/mode/day-of-week from a JSON
-        array of schedule slots; also mirrors changes to the suspended service when setting waiting service
-        schedules.
+        array of schedule slots.
       operationId: tariff_schedule
       requestBody:
         required: true
