@@ -479,9 +479,9 @@ wait_spas_healthy() {
 #
 #   1a. recreate every upstream except ocpp — backend together with
 #       pgbouncer (restarting pgbouncer alone leaves some listeners deaf);
-#   1b. wait until the NEW backend listens: a listener connection opened
-#       after 1a carries channel "http", and every database user holds at
-#       least as many listener connections as it did before 1a;
+#   1b. wait until the NEW backend listens: its PostgreSQL journal, read
+#       from the line count taken before 1a, confirms a listener
+#       connection subscribed to channel "http";
 #   1c. only then recreate ocpp. Until then the old ocpp keeps the stations.
 #
 # What the gate does NOT close: while backend itself restarts in 1a, the old
@@ -492,18 +492,23 @@ wait_spas_healthy() {
 # recreated in 1a under it: idle connections reconnect, an in-flight query
 # fails once and the station repeats its message.
 #
-# Readiness is read from pg_stat_activity, not waited out with a sleep: a
-# listener connection shows its LISTEN batch as its last query (libapostol
-# ships a process's channels as one batch — `LISTEN "file";LISTEN "http";`)
-# and runs nothing else on it; `state = 'idle'` means the batch has committed.
-# Both queries skip their own session: the pattern '%LISTEN "http";%' is
-# itself text of the query and would otherwise find the check it runs in.
-# No "http" listener within WAIT_LISTEN_MAX_S → exit 2 with ocpp and nginx
-# untouched. Fewer listener connections than before → a warning only: that
-# is the deaf-worker case of the pgbouncer rule, not a reason to hold ocpp.
+# Readiness is read from the backend's PostgreSQL journal, not from
+# pg_stat_activity: libapostol ships a process's channels as one batch
+# (`LISTEN file, http`) and the journal answers it (`LISTEN active on N
+# channel(s)`, or `NOT subscribed: "<channel>"`), both tagged with the
+# connection's pid. pg_stat_activity shows only the LAST statement of a
+# session, and a listener connection keeps running others after the batch
+# (`set_config('idle_session_timeout', …)` every 15 s, `notify.heartbeat`),
+# so a query-text match goes blind within seconds. The journal is a file on
+# the backend's log volume (it survives the recreation): the gate remembers
+# its length before 1a and reads only the lines after it (a shorter file —
+# rotated — is read from the start). No "http" subscription confirmed within
+# WAIT_LISTEN_MAX_S → exit 2 with ocpp and nginx untouched. The per-user
+# counts of confirmed listener connections are logged for the record.
 
 LISTEN_CHANNEL="http"
 WAIT_LISTEN_MAX_S=60
+BACKEND_PG_LOG="/var/log/csms/postgres.log"
 
 # Rows as "<col> <col>", one per line; empty on any failure — no postgres
 # service in compose (an external database) or the database not answering.
@@ -513,50 +518,65 @@ pg_query() {
   compose_cmd exec -T postgres psql -X -U postgres -d "${PGDB:-csms}" -tA -F ' ' -c "$1" 2>/dev/null || true
 }
 
-# "<user> <count>" of listener connections opened at or after $1.
-listeners_since() {
-  pg_query "SELECT usename, count(*) FROM pg_stat_activity
-             WHERE datname = current_database() AND pid <> pg_backend_pid()
-               AND state = 'idle' AND query ILIKE 'LISTEN%' AND backend_start >= '$1'
-             GROUP BY 1 ORDER BY 1"
+# Lines in the backend's PostgreSQL journal now; empty when it cannot be read.
+backend_pg_log_lines() {
+  compose_cmd exec -T backend sh -c "wc -l < $BACKEND_PG_LOG" 2>/dev/null | tr -dc '0-9' || true
+}
+
+# Reads a journal tail on stdin, prints "http <n>" (connections whose batch
+# named the channel and was confirmed, no `NOT subscribed` for it in the
+# tail), then "<user> <n>" for every user with confirmed listener connections.
+# POSIX awk (mawk, busybox).
+LISTEN_GATE_AWK="$(cat <<'AWK'
+function tag(s) { sub(/^.*(notice|error): \[/, "", s); sub(/\].*$/, "", s); return s }
+function usr(s) { sub(/^.*\[postgresql:\/\//, "", s); sub(/@.*$/, "", s); return s }
+$0 ~ ("NOT subscribed:.*\"" ch "\"") { bad = 1 }
+/(notice|error): \[[0-9]+\] \[[0-9]+\] \[postgresql:\/\/[^]]*\] LISTEN active on [0-9]+ channel/ {
+  t = tag($0)
+  if (!(t in seen)) { seen[t] = 1; users[usr($0)]++ }
+  if (t in asked) ok[t] = 1
+  next
+}
+/notice: \[[0-9]+\] \[[0-9]+\] \[postgresql:\/\/[^]]*\] LISTEN / {
+  if ($0 ~ ("\\] LISTEN (.*, )?" ch "(, .*)?$")) asked[tag($0)] = 1
+}
+END {
+  n = 0
+  if (!bad) for (p in ok) n++
+  print "http", n
+  for (u in users) print u, users[u]
+}
+AWK
+)"
+
+# The report for the journal lines after line $1.
+backend_listener_report() {
+  local from="$1" total
+  total="$(backend_pg_log_lines)"
+  [[ -n "$total" ]] || return 0
+  (( total >= from )) || from=0
+  compose_cmd exec -T backend tail -n "+$((from + 1))" "$BACKEND_PG_LOG" 2>/dev/null \
+    | awk -v ch="$LISTEN_CHANNEL" "$LISTEN_GATE_AWK" || true
 }
 
 wait_backend_listening() {
-  local T0="$1" BASE="$2"
+  local T0="$1"
   [[ $DRY_RUN -eq 1 ]] && { log "[dry-run] skip wait_backend_listening"; return 0; }
-  if [[ -z "$T0" ]]; then
-    warn "LISTEN gate skipped: postgres does not answer through compose (external database?)"
-    warn "  ocpp follows backend unchecked"
-    return 0
-  fi
-  log "  wait backend LISTEN \"$LISTEN_CHANNEL\" (max ${WAIT_LISTEN_MAX_S}s; before: $(echo $BASE))…"
-  local t=0 http now short user want have
+  log "  wait backend LISTEN \"$LISTEN_CHANNEL\" (max ${WAIT_LISTEN_MAX_S}s; journal after line ${T0:-0})…"
+  local t=0 rep http
   while (( t < WAIT_LISTEN_MAX_S )); do
-    http="$(pg_query "SELECT count(*) FROM pg_stat_activity
-                       WHERE datname = current_database() AND pid <> pg_backend_pid()
-                         AND state = 'idle' AND query LIKE '%LISTEN \"$LISTEN_CHANNEL\";%'
-                         AND backend_start >= '$T0'" | tr -dc '0-9')"
-    now="$(listeners_since "$T0")"
-    short=""
-    while read -r user want; do
-      [[ -n "$user" ]] || continue
-      have="$(awk -v u="$user" '$1 == u { print $2 }' <<<"$now")"
-      (( ${have:-0} >= want )) || short="$short $user=${have:-0}/$want"
-    done <<<"$BASE"
-    if (( ${http:-0} >= 1 )) && [[ -z "$short" ]]; then
-      log "  backend listening after ${t}s: $(echo $now)"
+    rep="$(backend_listener_report "${T0:-0}")"
+    http="$(awk '$1 == "http" { print $2 }' <<<"$rep")"
+    if (( ${http:-0} >= 1 )); then
+      log "  backend listening after ${t}s: $(awk '$1 != "http"' <<<"$rep" | tr '\n' ' ')"
       return 0
     fi
     sleep 2; t=$((t+2))
   done
-  if (( ${http:-0} < 1 )); then
-    err "backend did not LISTEN \"$LISTEN_CHANNEL\" within ${WAIT_LISTEN_MAX_S}s"
-    err "  ocpp and nginx NOT recreated — the old ocpp keeps the stations. Investigate:"
-    err "  docker compose --env-file workdir/.env logs backend pgbouncer --tail=80"
-    exit 2
-  fi
-  warn "backend listens on \"$LISTEN_CHANNEL\", but holds fewer listener connections than before:$short"
-  warn "  proceeding with ocpp; check the listener subscriptions (pgbouncer was recreated)"
+  err "backend did not confirm LISTEN \"$LISTEN_CHANNEL\" within ${WAIT_LISTEN_MAX_S}s"
+  err "  ocpp and nginx NOT recreated — the old ocpp keeps the stations. Investigate:"
+  err "  docker compose --env-file workdir/.env exec backend tail -n 80 $BACKEND_PG_LOG"
+  exit 2
 }
 
 # ─── payment-test (profile `payment-test`) ───────────────────────────
@@ -618,18 +638,13 @@ rolling_restart() {
   UPSTREAM="$(filter_present_services "$UPSTREAM")"
   [[ -n "$LATE" ]] && LATE="$(filter_present_services "$LATE")"
   if [[ -n "$LATE" ]]; then
-    local T0="" BASE=""
-    if [[ $DRY_RUN -eq 0 ]]; then
-      T0="$(pg_query 'SELECT now()')"
-      # Anything but a timestamp would fail both gate queries and end in a
-      # false exit 2 — treat it as "postgres does not answer" instead.
-      [[ $T0 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\  ]] || T0=""
-      BASE="$(listeners_since '-infinity')"
-    fi
+    local T0=""
+    # Journal length before 1a: the gate reads only what the new backend writes.
+    [[ $DRY_RUN -eq 0 ]] && T0="$(backend_pg_log_lines)"
     log "rolling restart (phase 1a — upstreams, $LATE held back): $UPSTREAM"
     # shellcheck disable=SC2086
     run compose_cmd up -d --no-deps --force-recreate $UPSTREAM
-    wait_backend_listening "$T0" "$BASE"
+    wait_backend_listening "$T0"
     log "rolling restart (phase 1b — $LATE, backend is listening)"
     # shellcheck disable=SC2086
     run compose_cmd up -d --no-deps --force-recreate $LATE
