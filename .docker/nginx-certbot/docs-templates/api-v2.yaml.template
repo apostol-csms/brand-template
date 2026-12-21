@@ -42535,6 +42535,133 @@ paths:
       summary: Create an organisation balance top-up invoice
       tags:
       - tenants
+  /api/v2/tenants/{id}/actions/{action}:
+    post:
+      description: The database checks the caller's rights and the current state. delete marks the organisation,
+        its networks, stations and connectors as Deleted and closes its accounts. restore returns the
+        organisation and the objects deleted with it to Created and restores their former codes. Accounts
+        remain closed until enable reactivates the restored chain. drop permanently removes the organisation.
+      operationId: tenants_action
+      parameters:
+      - description: Organisation identifier. A UUID; anything else is refused with 400 before the database.
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: Workflow code such as delete, restore, enable or drop.
+        in: path
+        name: action
+        required: true
+        schema:
+          pattern: ^[a-z][a-z0-9_]{0,63}$
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              type: object
+        description: Optional action parameters.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                properties:
+                  address:
+                    type: string
+                    nullable: true
+                  code:
+                    type: string
+                  description:
+                    type: string
+                    nullable: true
+                  email:
+                    type: string
+                    nullable: true
+                  id:
+                    format: uuid
+                    type: string
+                  lastupdate:
+                    format: date-time
+                    type: string
+                  name:
+                    type: string
+                    nullable: true
+                  phone:
+                    type: string
+                    nullable: true
+                  taxcountry:
+                    format: uuid
+                    type: string
+                    nullable: true
+                  taxid:
+                    type: string
+                    nullable: true
+                type: object
+          description: Organisation after the action.
+          headers:
+            ETag:
+              description: The new revision.
+              schema:
+                type: string
+        '204':
+          description: The action removed the organisation.
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: 'Invalid UUID, action code or JSON object. Workflow refusals:
+
+
+            - `ERR-400-388` An active session, connector lock or reservation at a station prevents organisation
+            deletion.
+
+            - `ERR-400-385` A station has an unsettled session or an invoice being charged.
+
+            - `ERR-400-386` Another organisation or network now uses a code needed for restoration.
+
+            - `ERR-400-387` A payment, invoice, session or ledger entry prevents permanent removal.'
+        '401':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: No bearer token, a token that does not verify or has expired, or a session the
+            database does not know. Carries WWW-Authenticate.
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: 'The database refused: the route is not open to this session, or a right is missing
+            (ERR-403-…).'
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Organisation absent or invisible.
+        '413':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Action parameters exceed 1 MiB.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: 'Any other refusal of the error catalogue: the status is the GGG of its ERR-GGG-CCC
+            code (400 where that is not a status). A failure of the service itself is 500 with type urn:apostol:error:internal.'
+      summary: Run an organisation workflow action
+      tags:
+      - tenants
   /api/v2/tenants/{id}/balance:
     get:
       operationId: tenants_balance
