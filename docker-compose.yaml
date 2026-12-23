@@ -794,6 +794,9 @@ services:
       - lan-network
       - db-network
     restart: unless-stopped
+    # SIGTERM drains: up to 40 s for requests and the gateway, then up to 10 s
+    # for HTTP; the Docker default is 10 s.
+    stop_grace_period: 50s
     environment:
       GATEWAY_URL: ws://backend:4977/gateway
       GATEWAY_CLIENT_ID: service-${DOMAIN}
@@ -803,6 +806,9 @@ services:
       LISTEN_ADDR: ${PLATFORM_SERVICE_LISTEN_ADDR:-:8081}
       INSTANCE: ${PLATFORM_SERVICE_INSTANCE:-platform-service-1}
       CAPACITY: ${PLATFORM_SERVICE_CAPACITY:-64}
+      # How long a request waits for a connection and BEGIN before 503:
+      # 100ms…25s, empty — the binary's default (5 s).
+      PG_BEGIN_TIMEOUT: ${PG_BEGIN_TIMEOUT:-}
       JWT_ISSUERS: accounts.${DOMAIN},https://accounts.${DOMAIN}
       JWT_AUDIENCES: web-${DOMAIN}:HS256:${OAUTH2_SECRET_WEB},service-${DOMAIN}:HS256:${OAUTH2_SECRET_SERVICE},android-${DOMAIN}:HS256:${OAUTH2_SECRET_ANDROID},ios-${DOMAIN}:HS256:${OAUTH2_SECRET_IOS}
     healthcheck:
