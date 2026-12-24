@@ -31542,7 +31542,8 @@ paths:
       description: 'Manual prepaid-balance top-up for an arbitrary amount: creates and enables a top-up.invoice;
         the generic invoice pipeline charges the bound organisation card or builds a hosted checkout (the
         SPA polls the payment for the confirmation URL). Owner/admin of the tenant (or a platform administrator)
-        only.'
+        only. The same request sent again gets the invoice it made the first time (FindRepeatTopup); requests
+        of one organisation are taken in turn.'
       operationId: tenant_balance_topup
       requestBody:
         required: true
@@ -32118,6 +32119,60 @@ paths:
                   type: string
                 region:
                   type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /tenant/payment/saved/delete:
+    post:
+      tags:
+      - Tenant
+      summary: 'Deletes a saved payment method of an organisation — here only, the provider keeps it and
+        is asked nothing: nothing charges it any more, the next top-up goes to the payment page or to
+        another…'
+      description: 'Deletes a saved payment method of an organisation — here only, the provider keeps
+        it and is asked nothing: nothing charges it any more, the next top-up goes to the payment page
+        or to another method of the organisation.'
+      operationId: tenant_payment_saved_delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                tenant:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /tenant/payment/saved/list:
+    post:
+      tags:
+      - Tenant
+      summary: The saved payment methods of an organisation, every status.
+      operationId: tenant_payment_saved_list
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tenant:
+                  type: string
+                  format: uuid
       responses:
         '200':
           $ref: '#/components/responses/Result'
@@ -36272,9 +36327,43 @@ components:
   schemas:
     mapStationsQuery:
       type: object
-      description: Query of the map. Every key is optional; an empty body lists every station the caller
-        may see (no more than 500 rows unless reclimit says otherwise).
+      description: An empty body lists all visible stations (up to 500 rows by default). To limit results
+        to an inclusive map rectangle, supply all four bounds in degrees or omit them together. South
+        must not exceed north. Longitudes wrap at the antimeridian (for example, west 170 and east -170).
       properties:
+        q:
+          type: string
+          description: Omit to disable text search. Supply 2 to 128 characters after trimming and after
+            normalization, with at most 12 distinct words. Search ignores case, folds ё to е and treats
+            punctuation as spaces. Each word must match the code, label, address or operator of a visible
+            station with coordinates. Words of at least four characters also match by trigram word similarity
+            (at least 0.5). Bounds, search and filter still apply. Unless orderby is supplied, exact codes
+            precede label prefixes, literal matches and fuzzy matches. Use q at the top level only.
+          example: Москва Тверская
+        south:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          description: Southern latitude of the map rectangle in degrees (inclusive).
+        west:
+          type: number
+          format: double
+          minimum: -1000000
+          maximum: 1000000
+          description: Western longitude of the map rectangle in degrees (inclusive).
+        north:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          description: Northern latitude of the map rectangle in degrees (inclusive).
+        east:
+          type: number
+          format: double
+          minimum: -1000000
+          maximum: 1000000
+          description: Eastern longitude of the map rectangle in degrees (inclusive).
         fields:
           type: array
           items:
