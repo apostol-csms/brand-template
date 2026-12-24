@@ -1,15 +1,15 @@
 {
-  "platform_version": "1.36.0",
+  "platform_version": "1.36.3",
   "images": {
-    "csms-backend":       "ghcr.io/apostol-csms/csms-backend:1.36.0@sha256:1caa9350761019ab5f1ff5e2bd24c35b2113b5252cffe4c99d4a49cb2685730a",
-    "csms-db":            "ghcr.io/apostol-csms/csms-db:1.36.0@sha256:e67c8c2e4243f99803758c8ff620c28581ac0b2c0c35d01f8c3f7869937b9ee2",
-    "csms-pay":           "ghcr.io/apostol-csms/csms-pay:1.36.0@sha256:a45d38891b06186056f85c20e5900ba3708451458468f7ecaa5fbd5ed3c9bc4c",
-    "csms-driver":        "ghcr.io/apostol-csms/csms-driver:1.36.0@sha256:64b8db34f37045316a25551a1dacfd7d692fc2bc20fbf768fe6154a747f41087",
-    "csms-webapp":        "ghcr.io/apostol-csms/csms-webapp:1.36.0@sha256:a53b700d308cf13bcc5f88a34983481e54c767b6df94f7d9902d1e5127e254f6",
-    "csms-auth":          "ghcr.io/apostol-csms/csms-auth:1.36.0@sha256:f028728c0b0cfc45f88ba6ef3c99aa455005088ee05145a91f66216d5cd58c9d",
-    "csms-ocpp":          "ghcr.io/apostol-csms/csms-ocpp:1.36.0@sha256:c1a36a4731cae1c1955270f9c2ef63d0c36a51dbeee81aa5bf3166ede76adb3a",
-    "csms-ai-service":    "ghcr.io/apostol-csms/csms-ai-service:1.36.0@sha256:0ce93f31ec0da0c0079d60320e06d830efd1ae45a76dc03ca68d37e218b890da",
-    "csms-platform-service": "ghcr.io/apostol-csms/csms-platform-service:1.36.0@sha256:3aeb82b056564539ec0966cc7db120c5d4919668aab28b07c682509a70a1f0c2",
-    "csms-report-service": "ghcr.io/apostol-csms/csms-report-service:1.36.0@sha256:90290b53eee0ca38647cd8e9381a7aab702efe6470ec2e7be342883e80f9ac5e"
+    "csms-backend":       "ghcr.io/apostol-csms/csms-backend:1.36.3@sha256:c3ceef709a9b24f119b60a0e2689dc5f96877c99d5e3c8b2ed0ed15f4d9eca7c",
+    "csms-db":            "ghcr.io/apostol-csms/csms-db:1.36.3@sha256:4d9cfb50879d659053c95c1f384e37201c9236eba6f2f3defb5aebd371549cd7",
+    "csms-pay":           "ghcr.io/apostol-csms/csms-pay:1.36.3@sha256:cac0f41148b2a2bc1c34198e25774d0c65952b1936f3cbb9d342c10093dcf01c",
+    "csms-driver":        "ghcr.io/apostol-csms/csms-driver:1.36.3@sha256:d9107f70a860db31fd726e39330cf015115e2e742d731921fed29ca547dc8ce9",
+    "csms-webapp":        "ghcr.io/apostol-csms/csms-webapp:1.36.3@sha256:9d9f2029ca9482a11203b81dc2921d15173e9a0897c9d57e8e569e0a98637500",
+    "csms-auth":          "ghcr.io/apostol-csms/csms-auth:1.36.3@sha256:33ca30fac619ffddab7195fc480ed4213fdf96c8e0fcd11d59abc8d7d9bdab99",
+    "csms-ocpp":          "ghcr.io/apostol-csms/csms-ocpp:1.36.3@sha256:4ee63abe751f59dd82c85a39a150ea94924d4daed9990c617f93cfb68b87b827",
+    "csms-ai-service":    "ghcr.io/apostol-csms/csms-ai-service:1.36.3@sha256:ea90953c8db8d9402ca02e8deec31e09fcb4b57abc30577aa944150f155ac248",
+    "csms-platform-service": "ghcr.io/apostol-csms/csms-platform-service:1.36.3@sha256:a1cf11731be5037bf338d12da8c01669ce8b33a6ecdcd76991b68b3e7f491007",
+    "csms-report-service": "ghcr.io/apostol-csms/csms-report-service:1.36.3@sha256:5049c1121057a22474b254a2bff458f082ae765ddc1f7012fe0bfe0a53dc76e4"
   }
 }
