@@ -446,13 +446,63 @@ $DC stop backend ocpp $GW                                             # 3. nobod
 docker exec postgres psql -U postgres -c CHECKPOINT                   # 4. a short shutdown
 $DC up -d --wait --no-deps --force-recreate --timeout 120 postgres    #    ~a minute of downtime
 $DC up -d --wait --no-deps --force-recreate pgbouncer
-$DC up -d --no-deps backend                                           # 5. backend first, and
-until docker exec postgres psql -U postgres -d "$DB" -tAc "SELECT string_agg(usename || ' ' || n, ', ' ORDER BY usename)
-        FROM (SELECT usename, count(*) n FROM pg_stat_activity
-               WHERE datname = current_database() AND state = 'idle' AND query ILIKE 'LISTEN%' GROUP BY 1) l" \
-      | tee /dev/stderr | grep -q 'apibot 3'; do sleep 2; done          #    wait: apibot 3, daemon ≥ 1
-$DC up -d --no-deps ocpp $GW                                          #    only then ocpp
+# 5. Start the backend first. Retry until its listeners are ready.
+(
+set -e
+$DC up -d --no-deps backend
+wait_for_listeners() {
+timeout -k 5s 120s bash -s -- "$1" <<'WAIT_FOR_LISTEN'
+phase=$1
+listeners_ready() (
+no() { echo "listen: FAIL — could not look: $*"; exit 2; }
+db=$(docker exec backend printenv PGDATABASE) && [ -n "$db" ] || no "PGDATABASE of the backend container (no docker access?)"
+started=$(docker inspect -f '{{.State.StartedAt}}' backend) || no "the start time of backend"
+since=$(docker exec backend date -d "$started" '+%Y/%m/%d %H:%M:%S') || no "the start time of backend"
+q() { docker exec postgres psql -X -U postgres -d "$db" -tA -v ON_ERROR_STOP=1 -c "$1"; }
+live=$(q "SELECT string_agg(pid::text, ' ') FROM pg_stat_activity WHERE usename = 'apibot'") || no "database $db"
+# The single-channel registry includes ocpp_command, which needs OCPP running.
+silent=
+if [ "$phase" = full ]; then
+    silent=$(q "SELECT string_agg(c.code, ' ') FROM notify.channel c WHERE c.mode = 'single' AND NOT EXISTS (SELECT FROM notify.subscriber s WHERE s.channel = c.code AND s.state = 'active' AND s.seen > now() - c.alive)") || no "notify registry of $db"
+fi
+log=$(docker exec backend sh -c 'cd /var/log/csms && for f in postgres.log.5.gz postgres.log.4.gz postgres.log.3.gz postgres.log.2.gz postgres.log.1.gz postgres.log.1 postgres.log; do [ ! -f $f ] || zcat -f $f; done | grep -E "LISTEN |Listener Disconnected|NOT subscribed"') && [ -n "$log" ] || no "the backend journal"
+printf '%s\n' "$log" |
+awk -v since="$since" -v live=" $(echo $live) " -v silent="$silent" '
+  !/^\[[0-9\/]+ [0-9:]+\] / || substr($0, 2, 19) < since { next }
+  { w = $3 }
+  /\] LISTEN (.*, )?http(, .*)?$/ { http[w] = 1 }
+  /\] LISTEN [A-Za-z0-9_:]+(, [A-Za-z0-9_:]+)*$/ { up[w] = 0 }
+  /\] LISTEN active on [0-9]+ channel/ { up[w] = 1; u = $8; sub(/^\[postgresql:\/\//, "", u); url[w] = u; pid[w] = $6; gsub(/[^0-9]/, "", pid[w]) }
+  /LISTEN subscription lost|Listener Disconnected|NOT subscribed/ { up[w] = 0 }
+  END {
+    for (w in up) {
+      if (!up[w]) { bad = bad " lost:worker" w; continue }
+      split(url[w], a, "@"); n[a[1]]++
+      if (http[w]) h = 1
+      if (a[1] == "apibot" && a[2] ~ /^postgres:/ && !index(live, " " pid[w] " ")) bad = bad " no-session:pid" pid[w]
+    }
+    if (!n["apibot"]) bad = bad " no-apibot"
+    if (!n["daemon"]) bad = bad " no-daemon"
+    if (!h) bad = bad " no-http"
+    if (silent != "") bad = bad " silent-single:" silent
+    if (bad != "") { print "listen: FAIL —" bad; exit 1 }
+    print "listen: ok — apibot " n["apibot"] ", daemon " n["daemon"]
+  }'
+)
+until listeners_ready; do sleep 2; done
+WAIT_FOR_LISTEN
+}
+wait_for_listeners backend || {
+    echo "Backend listener check failed or timed out (120s). OCPP remains stopped. Check backend logs and retry step 5." >&2
+    exit 1
+}
+$DC up -d --no-deps ocpp $GW
+wait_for_listeners full || {
+    echo "Full listener check failed or timed out (120s). Check backend and OCPP logs before resuming service." >&2
+    exit 1
+}
 ./check.sh                                                            # 6. verify
+)
 ```
 
 The next `update.sh` prints `postgres: running container matches compose`.
