@@ -501,7 +501,9 @@ wait_for_listeners full || {
     echo "Full listener check failed or timed out (120s). Check backend and OCPP logs before resuming service." >&2
     exit 1
 }
-./check.sh                                                            # 6. verify
+# 6. Wait until healthy, then verify: check.sh gives the verdict, also when the wait failed.
+$DC up -d --wait --wait-timeout 180 --no-deps --no-recreate backend ocpp $GW || true
+./check.sh
 )
 ```
 
