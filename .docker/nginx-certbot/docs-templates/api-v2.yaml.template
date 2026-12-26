@@ -22478,7 +22478,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-          description: Invalid inputs or start refused.
+          description: 'Invalid inputs, a charging session of somebody else running on the connector or
+            its EVSE (ERR-400-162: nothing is held or sent to the station), or another refusal of the
+            start.'
         '401':
           content:
             application/problem+json:

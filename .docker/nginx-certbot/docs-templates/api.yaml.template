@@ -20704,7 +20704,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Add an object to a group (requires select access).
+      summary: Add an object to a group of the current user (requires select access to the object).
       operationId: object_group_member_add
       requestBody:
         required: true
@@ -20745,7 +20745,7 @@ paths:
     post:
       tags:
       - Object
-      summary: Remove an object from a group (requires select access).
+      summary: Remove an object from a group of the current user (requires select access to the object).
       operationId: object_group_member_delete
       requestBody:
         required: true
@@ -30282,9 +30282,10 @@ paths:
       - Subscription
       summary: Switches the current client's active subscription to a new price of the same product, pro-rating
         the unused portion of the current period. Upgrades load the delta as an invoice/payment; downgrades…
-      description: Switches the current client's active subscription to a new price of the same product,
+      description: 'Switches the current client''s active subscription to a new price of the same product,
         pro-rating the unused portion of the current period. Upgrades load the delta as an invoice/payment;
-        downgrades (or equal amounts) refund the difference directly to the wallet.
+        downgrades (or equal amounts) refund the difference directly to the wallet. Only a paid one that
+        runs is switched: `active`, current, its period not ended; a trial is refused.'
       operationId: subscription_change
       requestBody:
         required: true
