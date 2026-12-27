@@ -12,6 +12,15 @@ backup_config
 : "${BACKUP_PG_CONTAINER:=postgres}"
 [[ $BACKUP_AGE_RECIPIENT =~ ^age1[a-z0-9]{58}$ ]] || fail "expected one native age public recipient"
 
+# Retention: an archive expires only when it is outside the newest KEEP_COUNT and
+# at least KEEP_DAYS days older than the current one. Extra runs within a day
+# therefore never push out an archive that is still inside the promised days.
+keep_count=${BACKUP_KEEP_COUNT-3}
+keep_days=${BACKUP_KEEP_DAYS-0}
+[[ $keep_count =~ ^[1-9][0-9]{0,3}$ ]] && ((keep_count >= 3)) ||
+    fail "BACKUP_KEEP_COUNT must be a whole number from 3 to 9999"
+[[ $keep_days =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail "BACKUP_KEEP_DAYS must be a whole number from 0 to 9999"
+
 anchor=${BACKUP_KEEP_KEY:-}
 if [[ -n $anchor ]]; then
     validate_key "$anchor"
@@ -56,23 +65,30 @@ fi
 verify_archive "$anchor" -
 storage s3api list-objects-v2 --bucket "$S3_BUCKET" --prefix "$prefix" \
     --output json > "$scratch/list.json" || fail "S3 listing failed"
-python3 - "$scratch/list.json" "$prefix" "$archive_name_pattern" "$key" "$anchor" > "$scratch/delete" <<'PY'
+python3 - "$scratch/list.json" "$prefix" "$archive_name_pattern" "$key" "$anchor" \
+    "$keep_count" "$keep_days" > "$scratch/delete" <<'PY'
 import datetime
 import json
 import re
 import sys
 
-listing, prefix, pattern, current, anchor = sys.argv[1:]
+listing, prefix, pattern, current, anchor, keep_count, keep_days = sys.argv[1:]
+keep_count = int(keep_count)
 with open(listing, encoding="utf-8") as stream:
     response = json.load(stream)
 if response.get("IsTruncated") or response.get("NextToken"):
     sys.exit("backup: incomplete S3 listing, retention aborted")
 
+
+def taken(key):
+    return datetime.datetime.strptime(key[len(prefix):][:22], "%Y%m%dT%H%M%S.%f")
+
+
 archives = set()
 for entry in response.get("Contents", []):
     key = entry["Key"]
     if key.startswith(prefix) and re.fullmatch(pattern, key[len(prefix):], re.ASCII):
-        datetime.datetime.strptime(key[len(prefix):][:8], "%Y%m%d")
+        taken(key)
         archives.add(key)
 
 if current not in archives or anchor not in archives:
@@ -81,11 +97,13 @@ if current not in archives or anchor not in archives:
 # Archive names start with a fixed-width UTC timestamp. The verified restore
 # archive has its own slot, independent of its timestamp.
 latest = sorted(archives - {anchor}, reverse=True)
-if current != anchor and current not in latest[:3]:
+if current != anchor and current not in latest[:keep_count]:
     sys.exit("backup: current upload is older than the retention window, retention aborted")
 
-for key in latest[3:]:
-    print(key)
+limit = taken(current) - datetime.timedelta(days=int(keep_days))
+for key in latest[keep_count:]:
+    if taken(key) <= limit:
+        print(key)
 PY
 
 while IFS= read -r expired; do
