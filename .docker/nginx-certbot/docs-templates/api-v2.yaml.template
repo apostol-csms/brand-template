@@ -842,11 +842,12 @@ components:
           type: string
           nullable: true
         clientcode:
-          description: Code of the client, or null.
+          description: Code of the client. Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         clientname:
-          description: Name of the client in the session's locale, or null.
+          description: Name of the client in the session's locale. Null when the caller cannot view the
+            driver's personal data.
           type: string
           nullable: true
         color:
@@ -908,29 +909,37 @@ components:
           format: uuid
           type: string
         oper:
-          description: User that made the last operation.
+          description: User that made the last operation. Null when the caller cannot view the driver's
+            personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
-          description: Login of that user.
+          description: Login of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           description: Operating date of the last operation.
           format: date-time
           type: string
         opername:
-          description: Name of that user.
+          description: Name of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         owner:
-          description: User that owns the object.
+          description: User that owns the object. Null when the caller cannot view the driver's personal
+            data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
-          description: Login of the owner.
+          description: Login of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
-          description: Name of the owner.
+          description: Name of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           description: Parent object, or null.
           format: uuid
@@ -1210,6 +1219,7 @@ components:
           type: string
           nullable: true
         clientcode:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         code:
@@ -1220,6 +1230,7 @@ components:
           type: string
           nullable: true
         description:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         entity:
@@ -1233,22 +1244,27 @@ components:
           type: string
           nullable: true
         expiry:
+          description: Null when the caller cannot view the driver's personal data.
           format: date
           type: string
           nullable: true
         firstname:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         fullname:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         id:
           format: uuid
           type: string
         label:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         lastname:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         lastupdate:
@@ -1256,9 +1272,11 @@ components:
           type: string
           nullable: true
         middlename:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         name:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         object:
@@ -1266,10 +1284,12 @@ components:
           type: string
           nullable: true
         oper:
+          description: Null when the caller cannot view the driver's personal data.
           format: uuid
           type: string
           nullable: true
         opercode:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         operdate:
@@ -1277,16 +1297,20 @@ components:
           type: string
           nullable: true
         opername:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         owner:
+          description: Null when the caller cannot view the driver's personal data.
           format: uuid
           type: string
           nullable: true
         ownercode:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         ownername:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         parent:
@@ -1318,6 +1342,7 @@ components:
           type: string
           nullable: true
         shortname:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         state:
@@ -2587,11 +2612,12 @@ components:
           type: string
           nullable: true
         clientcode:
-          description: Code of the client, or null.
+          description: Code of the client. Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         clientname:
-          description: Name of the client in the session's locale, or null.
+          description: Name of the client in the session's locale. Null when the caller cannot view the
+            driver's personal data.
           type: string
           nullable: true
         code:
@@ -2647,29 +2673,37 @@ components:
           format: uuid
           type: string
         oper:
-          description: User that made the last operation.
+          description: User that made the last operation. Null when the caller cannot view the driver's
+            personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
-          description: Login of that user.
+          description: Login of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           description: Operating date of the last operation.
           format: date-time
           type: string
         opername:
-          description: Name of that user.
+          description: Name of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         owner:
-          description: User that owns the object.
+          description: User that owns the object. Null when the caller cannot view the driver's personal
+            data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
-          description: Login of the owner.
+          description: Login of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
-          description: Name of the owner.
+          description: Name of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           description: Parent object, or null.
           format: uuid
@@ -4106,10 +4140,12 @@ components:
           format: uuid
           type: string
         clientcode:
-          description: Code of the client.
+          description: Code of the client. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         clientname:
-          description: Name of the client in the session's locale, or null.
+          description: Name of the client in the session's locale. Null when the caller cannot view the
+            driver's personal data.
           type: string
           nullable: true
         code:
@@ -4183,29 +4219,37 @@ components:
           format: uuid
           type: string
         oper:
-          description: User that made the last operation.
+          description: User that made the last operation. Null when the caller cannot view the driver's
+            personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
-          description: Login of that user.
+          description: Login of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           description: Operating date of the last operation.
           format: date-time
           type: string
         opername:
-          description: Name of that user.
+          description: Name of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         owner:
-          description: User that owns the object.
+          description: User that owns the object. Null when the caller cannot view the driver's personal
+            data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
-          description: Login of the owner.
+          description: Login of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
-          description: Name of the owner.
+          description: Name of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           description: Parent object, or null.
           format: uuid
@@ -7025,9 +7069,11 @@ components:
           type: string
           nullable: true
         userid:
-          description: The user who triggered the action; shown to every caller who may see the notification.
+          description: ID of the user who triggered the action, or null if the caller cannot see that
+            user.
           format: uuid
           type: string
+          nullable: true
       required:
       - id
       - datetime
@@ -7744,11 +7790,13 @@ components:
           description: Code of the credit account.
           type: string
         creditdescription:
-          description: Description of the credit account in the session's locale, or null.
+          description: Description of the credit account in the session's locale. Null when the caller
+            cannot view the driver's personal data.
           type: string
           nullable: true
         creditlabel:
-          description: Label of the credit account in the session's locale, or null.
+          description: Label of the credit account in the session's locale. Null when the caller cannot
+            view the driver's personal data.
           type: string
           nullable: true
         currency:
@@ -7786,11 +7834,13 @@ components:
           description: Code of the debit account.
           type: string
         debitdescription:
-          description: Description of the debit account in the session's locale, or null.
+          description: Description of the debit account in the session's locale. Null when the caller
+            cannot view the driver's personal data.
           type: string
           nullable: true
         debitlabel:
-          description: Label of the debit account in the session's locale, or null.
+          description: Label of the debit account in the session's locale. Null when the caller cannot
+            view the driver's personal data.
           type: string
           nullable: true
         description:
@@ -7829,29 +7879,37 @@ components:
           format: uuid
           type: string
         oper:
-          description: User that made the last operation.
+          description: User that made the last operation. Null when the caller cannot view the driver's
+            personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
-          description: Login of that user.
+          description: Login of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           description: Operating date of the last operation.
           format: date-time
           type: string
         opername:
-          description: Name of that user.
+          description: Name of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         owner:
-          description: User that owns the object.
+          description: User that owns the object. Null when the caller cannot view the driver's personal
+            data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
-          description: Login of the owner.
+          description: Login of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
-          description: Name of the owner.
+          description: Name of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           description: Parent object, or null.
           format: uuid
@@ -7862,10 +7920,13 @@ components:
           format: uuid
           type: string
         payeecode:
-          description: Code of the payee client.
+          description: Code of the payee client. Null when the caller cannot view the driver's personal
+            data.
           type: string
+          nullable: true
         payeename:
-          description: Name of the payee client in the session's locale, or null.
+          description: Name of the payee client in the session's locale. Null when the caller cannot view
+            the driver's personal data.
           type: string
           nullable: true
         payer:
@@ -7873,10 +7934,13 @@ components:
           format: uuid
           type: string
         payercode:
-          description: Code of the payer client.
+          description: Code of the payer client. Null when the caller cannot view the driver's personal
+            data.
           type: string
+          nullable: true
         payername:
-          description: Name of the payer client in the session's locale, or null.
+          description: Name of the payer client in the session's locale. Null when the caller cannot view
+            the driver's personal data.
           type: string
           nullable: true
         priority:
@@ -8205,12 +8269,13 @@ components:
           type: string
           nullable: true
         cardexpiry:
-          description: Expiry date of the card.
+          description: Expiry date of the card. Null when the caller cannot view the driver's personal
+            data.
           format: date
           type: string
           nullable: true
         cardname:
-          description: Name of the card.
+          description: Name of the card. Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         class:
@@ -8229,10 +8294,11 @@ components:
           format: uuid
           type: string
         clientcode:
-          description: Code of the client.
+          description: Code of the client. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         clientname:
-          description: Name of the client, or null.
+          description: Name of the client. Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         code:
@@ -8303,7 +8369,7 @@ components:
           type: string
         metadata:
           description: Free-form data of the payment, or null. The secret of a guest charging session
-            is not part of it.
+            is not part of it. When driver data is withheld, receipt_email is omitted.
         name:
           description: Label of the object in the session's locale, or null.
           type: string
@@ -8313,19 +8379,23 @@ components:
           format: uuid
           type: string
         oper:
-          description: User that made the last operation.
+          description: User that made the last operation. Null when the caller cannot view the driver's
+            personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
-          description: Login of that user.
+          description: Login of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           description: Operating date of the last operation.
           format: date-time
           type: string
         opername:
-          description: Name of that user.
+          description: Name of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ordercode:
           description: Code of the order.
           type: string
@@ -8339,15 +8409,19 @@ components:
           type: string
           nullable: true
         owner:
-          description: User that owns the object.
+          description: User that owns the object. Null when the caller cannot view the driver's personal
+            data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
-          description: Login of the owner.
+          description: Login of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
-          description: Name of the owner.
+          description: Name of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           description: Parent object, or null.
           format: uuid
@@ -12583,8 +12657,9 @@ components:
           format: uuid
           type: string
         executorcode:
-          description: Code of the executor.
+          description: Code of the executor, or null.
           type: string
+          nullable: true
         executorname:
           description: Name of the executor in the session's locale, or null.
           type: string
@@ -12606,29 +12681,37 @@ components:
           format: uuid
           type: string
         oper:
-          description: User that made the last operation.
+          description: User that made the last operation. Null when the caller cannot view the driver's
+            personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
-          description: Login of that user.
+          description: Login of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           description: Operating date of the last operation.
           format: date-time
           type: string
         opername:
-          description: Name of that user.
+          description: Name of that user. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         owner:
-          description: User that owns the object.
+          description: User that owns the object. Null when the caller cannot view the driver's personal
+            data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
-          description: Login of the owner.
+          description: Login of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
-          description: Name of the owner.
+          description: Name of the owner. Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           description: Parent object, or null.
           format: uuid
@@ -13488,12 +13571,15 @@ components:
           type: string
           nullable: true
         clientcode:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         clientdescription:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         clientname:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
           nullable: true
         commission:
@@ -13605,22 +13691,34 @@ components:
           format: uuid
           type: string
         oper:
+          description: Null when the caller cannot view the driver's personal data.
           format: uuid
           type: string
+          nullable: true
         opercode:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         operdate:
           format: date-time
           type: string
         opername:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         owner:
+          description: Null when the caller cannot view the driver's personal data.
           format: uuid
           type: string
+          nullable: true
         ownercode:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         ownername:
+          description: Null when the caller cannot view the driver's personal data.
           type: string
+          nullable: true
         parent:
           format: uuid
           type: string

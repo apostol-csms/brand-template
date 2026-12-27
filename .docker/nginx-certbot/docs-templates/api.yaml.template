@@ -19889,45 +19889,6 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
-  /object/count:
-    post:
-      tags:
-      - Object
-      summary: Count object records matching search/filter criteria.
-      operationId: object_count
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              oneOf:
-              - type: object
-                properties:
-                  filter: {}
-                  orderby: {}
-                  reclimit:
-                    type: integer
-                  recoffset:
-                    type: integer
-                  search: {}
-              - type: array
-                items:
-                  type: object
-                  properties:
-                    filter: {}
-                    orderby: {}
-                    reclimit:
-                      type: integer
-                    recoffset:
-                      type: integer
-                    search: {}
-      responses:
-        '200':
-          $ref: '#/components/responses/Result'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
   /object/data:
     post:
       tags:
@@ -20538,39 +20499,6 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
-  /object/get:
-    post:
-      tags:
-      - Object
-      summary: Fetch a single object by identifier (with access check).
-      operationId: object_get
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              oneOf:
-              - type: object
-                properties:
-                  fields: {}
-                  id:
-                    type: string
-                    format: uuid
-              - type: array
-                items:
-                  type: object
-                  properties:
-                    fields: {}
-                    id:
-                      type: string
-                      format: uuid
-      responses:
-        '200':
-          $ref: '#/components/responses/Result'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
   /object/group/count:
     post:
       tags:
@@ -21012,34 +20940,6 @@ paths:
                     object:
                       type: string
                       format: uuid
-      responses:
-        '200':
-          $ref: '#/components/responses/Result'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-  /object/list:
-    post:
-      tags:
-      - Object
-      summary: List objects with search, filter, pagination, and sorting.
-      operationId: object_list
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fields: {}
-                filter: {}
-                orderby: {}
-                reclimit:
-                  type: integer
-                recoffset:
-                  type: integer
-                search: {}
       responses:
         '200':
           $ref: '#/components/responses/Result'
