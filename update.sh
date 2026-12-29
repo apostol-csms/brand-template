@@ -48,8 +48,8 @@
 #  12. record version (and prev, for --rollback)
 #      — then report postgres config this run left unapplied (a new image,
 #      a changed `-c` setting): postgres is never recreated here. Report only.
-#  13. ./check.sh — note it exits 1 on a mere warning, and this step turns
-#      that into exit 2 for the whole update
+#  13. ./check.sh — a failure ends the update here with exit 2; a mere warning
+#      lets step 14 run first, and the update still ends with exit 2
 #      (CHECK_LOCAL=1 in workdir/.env makes check.sh probe through loopback:
 #      for a host that cannot reach its own public address)
 #  14. remove platform images of versions other than current and previous,
@@ -67,6 +67,7 @@ FRONTEND_ONLY=0
 DIFF_COMPOSE=0
 ROLLBACK=0
 DRY_RUN=0
+VERIFY_WARNED=0   # set by verify_update when check.sh only warned
 
 # ─── Logging ─────────────────────────────────────────────────────────
 
@@ -877,7 +878,15 @@ verify_update() {
     # (no hairpin NAT) sets it, and the probes go through 127.0.0.1. Without it every update on such a host
     # ends in exit 2 here and never reaches the image cleanup below.
     log "verify via ./check.sh"
-    if ! run "$SCRIPT_DIR/check.sh"; then
+    local RC=0
+    run "$SCRIPT_DIR/check.sh" || RC=$?
+    # 1 = warnings only (low memory, a disk filling up …): the stack works, so the cleanup must still run —
+    # a host that warns on every update would otherwise pile up every release's images. main exits 2 after it.
+    # Anything else is a failure: stop here and leave the images alone.
+    if [[ $RC -eq 1 ]]; then
+      warn "check.sh reported warnings — review output above; exit 2 follows the image cleanup"
+      VERIFY_WARNED=1
+    elif [[ $RC -ne 0 ]]; then
       warn "check.sh reported issues — review output above"
       exit 2
     fi
@@ -911,7 +920,8 @@ prune_images() {
     PLATFORM_RE='/csms-(backend|ocpp|db|webapp|driver|pay|auth|ai-service|platform-service|report-service):[0-9]+\.[0-9]+\.[0-9]+'
     # only the repositories THIS stack pulls — another stack on the same host
     # (for example a second brand on a shared host) keeps its images
-    REPOS="$(compose_cmd config --images 2>/dev/null | sed 's/@.*//; s/:[^:/]*$//' | sort -u)"
+    REPOS="$(compose_cmd config --images 2>/dev/null | sed 's/@.*//; s/:[^:/]*$//' | sort -u)" \
+      || { warn "could not list the images of this stack — old platform images left in place"; return 1; }
     OLD="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "$PLATFORM_RE" \
       | awk -F: -v cur="$PLATFORM_VERSION" -v prev="$PREV_VER" '$NF != cur && $NF != prev' \
       | while read -r IMG; do grep -qxF "${IMG%:*}" <<<"$REPOS" && echo "$IMG"; done || true)"
@@ -960,6 +970,11 @@ run_hook post-update.sh
 record_version
 report_postgres_drift
 verify_update
+if [[ $VERIFY_WARNED -eq 1 ]]; then
+  prune_images || warn "image cleanup failed"
+  warn "update applied: $PLATFORM_VERSION — check.sh reported warnings (exit 2)"
+  exit 2
+fi
 prune_images
 
 log "update complete: $PLATFORM_VERSION"

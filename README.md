@@ -413,8 +413,8 @@ Symmetric to install.sh but for existing deployments:
 11. Post-update hook.
 12. Record `.installed-version.prev` ← old, `.installed-version` ← new.
     Then compare the running postgres container with the compose render: another postgres version under the tag or a changed `-c` setting that the run did not apply is printed as `WARN: postgres: … — NOT applied`; an upstream rebuild of the same version or an environment-only difference as a plain log line. A report only — it does not change the exit code.
-13. `./check.sh` (fails update on exit 2).
-14. `docker image prune -f`.
+13. `./check.sh`. A failure ends the update with exit 2 before step 14; warnings alone let step 14 run, and the update still ends with exit 2.
+14. Remove platform images of every version except the current and the previous one, then `docker image prune -f`.
 
 Flags: `--platform=<ver>`, `--frontend-only`, `--diff-compose`, `--rollback`, `--dry-run`.
 
