@@ -99,11 +99,12 @@ fi
 # backend OAuth2 configuration. The whitelist keeps every other `$` of the documents untouched.
 # A bad value must never stop the edge (stations and the API go through this nginx):
 # /docs/ simply stays without its documents and says why.
+export OAUTH_AUTHORIZATION_URL="https://auth.${DOMAIN}/oauth2/authorize"
 export OAUTH_CLIENT_ID="web-${DOMAIN}"
 export OAUTH_SCOPE="https://cloud.${DOMAIN}"
 if [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then
   for t in api.yaml api-v2.yaml oauth-config.js; do
-    envsubst '$OAUTH_CLIENT_ID $OAUTH_SCOPE' < "/etc/nginx/docs.d/$t.template" > "/var/www/docs/$t"
+    envsubst '$OAUTH_CLIENT_ID $OAUTH_SCOPE $OAUTH_AUTHORIZATION_URL' < "/etc/nginx/docs.d/$t.template" > "/var/www/docs/$t"
   done
 else
   echo "entrypoint: DOMAIN has unexpected characters; /docs/ is left without its documents" >&2

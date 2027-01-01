@@ -36021,7 +36021,7 @@ components:
         host.
       flows:
         authorizationCode:
-          authorizationUrl: /oauth2/authorize
+          authorizationUrl: ${OAUTH_AUTHORIZATION_URL}
           tokenUrl: /oauth2/token
           refreshUrl: /oauth2/token
           scopes:
