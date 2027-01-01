@@ -2858,7 +2858,7 @@ paths:
     post:
       tags:
       - Admin
-      summary: Changes the user password after verifying the old one.
+      summary: Execute a REST JSON API request by resolving the route and running the endpoint.
       operationId: admin_user_password
       requestBody:
         required: true
